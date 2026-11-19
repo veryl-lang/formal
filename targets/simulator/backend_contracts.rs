@@ -11,7 +11,28 @@ use std::fs;
 use std::path::Path;
 use veryl_formal_runner::{Contract, Mutation};
 
-pub static NATIVE: [Contract; 130] = [
+pub static NATIVE: [Contract; 133] = [
+    Contract {
+        name: "selected-rhs-commit-interpreter",
+        group: "selector-history",
+        harness: "selector_history::interpreter_selected_rhs_commit",
+        message: "simulator selected RHS commit mismatch",
+        covers: &[],
+    },
+    Contract {
+        name: "selected-rhs-commit-cranelift",
+        group: "selector-history",
+        harness: "selector_history::cranelift_selected_rhs_commit",
+        message: "simulator selected RHS commit mismatch",
+        covers: &[],
+    },
+    Contract {
+        name: "selected-rhs-commit-aot-c",
+        group: "selector-history",
+        harness: "selector_history::aot_c_selected_rhs_commit",
+        message: "simulator selected RHS commit mismatch",
+        covers: &[],
+    },
     Contract {
         name: "selector-history-interpreter",
         group: "selector-history",
@@ -821,6 +842,27 @@ pub fn mutations(repo: &Path, selected: &[&'static Contract]) -> Vec<Mutation> {
                 "fn emit_event_ff_assign_wide_dynsel_general(",
                 "            {g0}if (_sh < {dw}ull) {{ {inner} }}{g1} }}",
                 "            if (_di_raw > {max_idx} || _sh >= {dw}ull) return; {g0}if (_sh < {dw}ull) {{ {inner} }}{g1} }}",
+            ),
+            "selected-rhs-commit-interpreter" => (
+                "selected-rhs-commit-interpreter-skip-invalid-read",
+                "veryl/crates/simulator/src/ir/statement.rs",
+                "impl AssignStatement {",
+                "        let value = self.expr.eval(mask_cache);",
+                "        if self.ff_log_offset.is_some()\n            && self.dynamic_select.is_some()\n            && let Expression::Variable { dynamic_select: Some(rhs), .. } = &self.expr\n            && rhs.index_expr.eval(mask_cache).to_usize()\n                .and_then(|index| rhs.write_bounds(index, usize::MAX)).is_none()\n        {\n            return;\n        }\n        let value = self.expr.eval(mask_cache);",
+            ),
+            "selected-rhs-commit-cranelift" => (
+                "selected-rhs-commit-cranelift-skip-invalid-read",
+                "veryl/crates/simulator/src/backend/cranelift/statement.rs",
+                "impl ProtoAssignStatement {",
+                "            let dyn_mask = mask_out_of_range(context, builder, in_range, dyn_mask, wide);",
+                "            let dyn_mask = mask_out_of_range(context, builder, in_range, dyn_mask, wide);\n            let dyn_mask = if emit_log\n                && let crate::ir::ProtoExpression::Variable { dynamic_select: Some(rhs), .. } = &self.expr\n            {\n                let (_, valid, _) = build_dynamic_select_shift_checked(rhs, context, builder)?;\n                mask_out_of_range(context, builder, valid, dyn_mask, wide)\n            } else {\n                dyn_mask\n            };",
+            ),
+            "selected-rhs-commit-aot-c" => (
+                "selected-rhs-commit-aot-c-skip-invalid-read",
+                "veryl/crates/simulator/src/backend/aot_c/emit.rs",
+                "fn emit_event_ff_assign_wide_dynsel_general(",
+                "    let (g0, g1) = oob_guard(\"_di_raw\", ds.index_expr.width(), ne);",
+                "    let (g0, g1) = oob_guard(\"_di_raw\", ds.index_expr.width(), ne);\n    let (g0, g1) = match &a.expr {\n        ProtoExpression::Variable { dynamic_select: Some(rhs), .. } => (\n            format!(\"if ((uint64_t)({}) < {}ull) {{ {g0}\", emit_expr(&rhs.index_expr)?, rhs.num_elements),\n            format!(\"{g1} }}\"),\n        ),\n        _ => (g0, g1),\n    };",
             ),
             _ => unreachable!(),
         };
