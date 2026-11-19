@@ -2,7 +2,14 @@
 use std::fs;
 use std::path::Path;
 use veryl_formal_runner::{Contract, Mutation};
-pub static NATIVE: [Contract; 6] = [
+pub static NATIVE: [Contract; 7] = [
+    Contract {
+        name: "graph-guarded-instances",
+        group: "dependency-graph",
+        harness: "guarded_graph_keeps_instance_choices_independent",
+        message: "guarded instance graph mismatch",
+        covers: &[],
+    },
     Contract {
         name: "graph-guarded-direct",
         group: "dependency-graph",
@@ -59,6 +66,11 @@ pub fn mutations(repo: &Path, selected: &[&'static Contract]) -> Vec<Mutation> {
     let mut result = Vec::new();
     for &contract in selected {
         let guard_mutation = match contract.name {
+            "graph-guarded-instances" => Some((
+                "graph-guarded-instances-alias-branch-identity",
+                "branch: branches\n                    .get(&constraint.branch)\n                    .copied()\n                    .unwrap_or(constraint.branch),",
+                "branch: constraint.branch,",
+            )),
             "graph-guarded-direct" => Some((
                 "graph-guarded-direct-allows-all-arms",
                 "allowed: ArmSet::range(start, end),",
