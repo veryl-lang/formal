@@ -239,3 +239,45 @@ fn guarded_graph_branches_match_separate_closures() {
 fn guarded_graph_summary_preserves_branch_exclusion() {
     compare_guarded_graph(true);
 }
+
+#[test]
+fn guarded_graph_keeps_instance_choices_independent() {
+    for left in 0..2 {
+        for right in 0..2 {
+            for feedback in [false, true] {
+                let left_input = if feedback { "b" } else { "data" };
+                let code = format!(
+                    "module IfLeaf(i: input logic, sel: input bit, y: output logic<2>) {{
+                        assign y = if sel ? {{i, 1'b0}} : {{1'b0, i}};
+                    }}
+                    module Top(sa: input bit, sb: input bit, data: input logic, out: output logic<2>) {{
+                        var ya: logic<2>;
+                        var yb: logic<2>;
+                        var a: logic;
+                        var b: logic;
+                        inst left: IfLeaf(i: {left_input}, sel: sa, y: ya);
+                        inst right: IfLeaf(i: a, sel: sb, y: yb);
+                        assign a = ya[{left}];
+                        assign b = yb[{right}];
+                        assign out = {{a, b}};
+                    }}"
+                );
+                // Enumerate external selector values, not compiler branch IDs.
+                // Bit 1 is a <- b and bit 3 is b <- a in the oracle's matrix.
+                let loop_choices = (0..4)
+                    .filter(|&sel| {
+                        let a_from_b = feedback && sel & 1 == left;
+                        let b_from_a = (sel >> 1) & 1 == right;
+                        cyclic((usize::from(a_from_b) << 1) | (usize::from(b_from_a) << 3))
+                    })
+                    .count();
+                assert_eq!(loop_choices, usize::from(feedback));
+                assert_eq!(
+                    analyze(&code, false),
+                    (loop_choices != 0, true),
+                    "guarded instance graph mismatch: left={left} right={right} feedback={feedback}"
+                );
+            }
+        }
+    }
+}
