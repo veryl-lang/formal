@@ -1856,6 +1856,43 @@
       }
     },
     {
+      "id": "selector-history",
+      "title": "Invalid selectors inside ordered partial FF writes",
+      "operators": "",
+      "scope": "Finite source lowering and commit of three ordered indexed part writes in one clock, including invalid middle writes and old-current RHS snapshots",
+      "bounds": "65-bit state, 8-bit upward parts and unsigned 16-bit selectors; FF optimization enabled and disabled; known out-of-range and clipped selections, plus selected X/Z bits in four-state routes",
+      "native": "",
+      "big": "",
+      "direct": "44 clocks per interpreter and Cranelift route with four-state data; 24 clocks in two-state AOT-C with actual event dispatch and commit replay",
+      "remaining": "Finite histories only; other destination widths, signed selectors, and general scheduling are outside this comparison",
+      "assumptions": [],
+      "scopeDocs": [
+        {
+          "path": "targets/simulator/tests/tests/ff_pipeline/selector_history.rs",
+          "label": "Independent bitwise history and checked backend routes"
+        }
+      ],
+      "files": [
+        "targets/simulator/tests/tests/ff_pipeline/selector_history.rs",
+        "targets/simulator/backend_contracts.rs"
+      ],
+      "clauses": [
+        "IEEE 1800-2023 4.6",
+        "IEEE 1800-2023 10.4.2",
+        "IEEE 1800-2023 11.5.1"
+      ],
+      "reviewed": true,
+      "contracts": {
+        "kani": [],
+        "cbmc": [],
+        "direct": [
+          "selector-history-interpreter",
+          "selector-history-cranelift",
+          "selector-history-aot-c"
+        ]
+      }
+    },
+    {
       "id": "dual-slot-chunk-history",
       "title": "Chunked dual-slot partial-write histories",
       "operators": "",
