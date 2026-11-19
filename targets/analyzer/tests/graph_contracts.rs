@@ -2,7 +2,21 @@
 use std::fs;
 use std::path::Path;
 use veryl_formal_runner::{Contract, Mutation};
-pub static NATIVE: [Contract; 4] = [
+pub static NATIVE: [Contract; 6] = [
+    Contract {
+        name: "graph-guarded-direct",
+        group: "dependency-graph",
+        harness: "guarded_graph_branches_match_separate_closures",
+        message: "guarded dependency graph mismatch",
+        covers: &[],
+    },
+    Contract {
+        name: "graph-guarded-summary",
+        group: "dependency-graph",
+        harness: "guarded_graph_summary_preserves_branch_exclusion",
+        message: "guarded dependency graph mismatch",
+        covers: &[],
+    },
     Contract {
         name: "graph-direct",
         group: "dependency-graph",
@@ -44,6 +58,35 @@ pub fn mutations(repo: &Path, selected: &[&'static Contract]) -> Vec<Mutation> {
     assert_eq!(body.matches("check_inner(ir)").count(), 1);
     let mut result = Vec::new();
     for &contract in selected {
+        let guard_mutation = match contract.name {
+            "graph-guarded-direct" => Some((
+                "graph-guarded-direct-allows-all-arms",
+                "allowed: ArmSet::range(start, end),",
+                "allowed: ArmSet::range(0, branch.arms),",
+            )),
+            "graph-guarded-summary" => Some((
+                "graph-guarded-summary-drops-imported-condition",
+                "allowed: constraint.allowed.clone(),",
+                "allowed: ArmSet::range(0, constraint.branch.arms),",
+            )),
+            _ => None,
+        };
+        if let Some((name, old, new)) = guard_mutation {
+            let path = "veryl/crates/analyzer/src/comb_loop_detect/ssa.rs";
+            let original = fs::read_to_string(repo.join(path)).unwrap();
+            assert_eq!(
+                original.matches(old).count(),
+                1,
+                "guard mutation site changed"
+            );
+            result.push(Mutation {
+                name,
+                contract,
+                path,
+                source: original.replace(old, new),
+            });
+            continue;
+        }
         let names = match contract.name {
             "graph-direct" => ["graph-direct-no-diagnostics", "graph-direct-incomplete"],
             "graph-hierarchy" => [
