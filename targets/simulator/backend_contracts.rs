@@ -11,7 +11,28 @@ use std::fs;
 use std::path::Path;
 use veryl_formal_runner::{Contract, Mutation};
 
-pub static NATIVE: [Contract; 127] = [
+pub static NATIVE: [Contract; 130] = [
+    Contract {
+        name: "selector-history-interpreter",
+        group: "selector-history",
+        harness: "selector_history::interpreter_selector_history",
+        message: "simulator selector history mismatch",
+        covers: &[],
+    },
+    Contract {
+        name: "selector-history-cranelift",
+        group: "selector-history",
+        harness: "selector_history::cranelift_selector_history",
+        message: "simulator selector history mismatch",
+        covers: &[],
+    },
+    Contract {
+        name: "selector-history-aot-c",
+        group: "selector-history",
+        harness: "selector_history::aot_c_selector_history",
+        message: "simulator selector history mismatch",
+        covers: &[],
+    },
     Contract {
         name: "dual-slot-chunks-interpreter",
         group: "dual-slot-chunk-history",
@@ -778,6 +799,54 @@ pub fn mutations(repo: &Path, selected: &[&'static Contract]) -> Vec<Mutation> {
     let log_path = "veryl/crates/simulator/src/ir/write_log.rs";
     let log = fs::read_to_string(repo.join(log_path)).unwrap();
     let mut result = Vec::new();
+    for contract in selected.iter().filter(|c| c.group == "selector-history") {
+        let (name, path, anchor, old, new) = match contract.name {
+            "selector-history-interpreter" => (
+                "selector-history-interpreter-suppress-later-commits",
+                "veryl/crates/simulator/src/ir/statement.rs",
+                "impl AssignStatement {",
+                "            let Some(idx) = dyn_sel.index_expr.eval(mask_cache).to_usize() else {\n                return;\n            };",
+                "            let Some(idx) = dyn_sel.index_expr.eval(mask_cache).to_usize() else {\n                crate::ir::write_log::clear_event_write_log();\n                return;\n            };",
+            ),
+            "selector-history-cranelift" => (
+                "selector-history-cranelift-end-event-on-invalid",
+                "veryl/crates/simulator/src/backend/cranelift/statement.rs",
+                "impl ProtoAssignStatement {",
+                "            let dyn_mask = mask_out_of_range(context, builder, in_range, dyn_mask, wide);",
+                "            if let Some(valid) = in_range {\n                let body = builder.create_block();\n                let abort = builder.create_block();\n                builder.ins().brif(valid, body, &[], abort, &[]);\n                builder.switch_to_block(abort);\n                builder.ins().return_(&[]);\n                builder.switch_to_block(body);\n            }\n            let dyn_mask = mask_out_of_range(context, builder, in_range, dyn_mask, wide);",
+            ),
+            "selector-history-aot-c" => (
+                "selector-history-aot-c-end-event-on-invalid",
+                "veryl/crates/simulator/src/backend/aot_c/emit.rs",
+                "fn emit_event_ff_assign_wide_dynsel_general(",
+                "            {g0}if (_sh < {dw}ull) {{ {inner} }}{g1} }}",
+                "            if (_di_raw > {max_idx} || _sh >= {dw}ull) return; {g0}if (_sh < {dw}ull) {{ {inner} }}{g1} }}",
+            ),
+            _ => unreachable!(),
+        };
+        let original = fs::read_to_string(repo.join(path)).unwrap();
+        let start = original
+            .find(anchor)
+            .expect("selector history mutation function moved");
+        let (prefix, body) = original.split_at(start);
+        let end = body
+            .find("\n}")
+            .expect("selector history mutation body moved")
+            + 2;
+        let (body, suffix) = body.split_at(end);
+        assert_eq!(
+            body.matches(old).count(),
+            1,
+            "selector history mutation site changed"
+        );
+        let body = body.replace(old, new);
+        result.push(Mutation {
+            name,
+            contract,
+            path,
+            source: format!("{prefix}{body}{suffix}"),
+        });
+    }
     for contract in selected.iter().filter(|c| c.group == "ff-pipeline") {
         for (suffix, path, original, function, old, new) in [
             (
