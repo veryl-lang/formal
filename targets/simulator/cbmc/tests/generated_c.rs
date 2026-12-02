@@ -169,6 +169,35 @@ fn cover(source: &str, directory: &std::path::Path, mask: u64, ymask: u64, width
     );
 }
 
+fn assert_load_types(producer: &str) {
+    let expected: Vec<_> = LOAD_TYPES.lines().collect();
+    let lines: Vec<_> = producer
+        .lines()
+        .map(|line| line.trim().split(r"\n").next().unwrap())
+        .collect();
+    let mut found = false;
+    for prelude in lines.split(|line| {
+        !(line.starts_with("typedef ") && line.contains(" veryl_u") && line.contains("_ua"))
+    }) {
+        if prelude.is_empty() {
+            continue;
+        }
+        found = true;
+        assert_eq!(
+            prelude.len(),
+            expected.len(),
+            "incomplete generated-C load typedefs"
+        );
+        for declaration in &expected {
+            assert!(
+                prelude.contains(declaration),
+                "missing generated-C ABI declaration: {declaration}"
+            );
+        }
+    }
+    assert!(found, "generated-C load typedefs absent from the producer");
+}
+
 fn prove(op: Op, width: usize) {
     let shift = matches!(op, Op::LogicShiftR);
     let expression = ProtoExpression::Binary {
@@ -189,13 +218,7 @@ fn prove(op: Op, width: usize) {
         .to_path_buf();
     let producer =
         fs::read_to_string(repo.join("veryl/crates/simulator/src/backend/aot_c/emit.rs")).unwrap();
-    for declaration in LOAD_TYPES.lines() {
-        assert_eq!(
-            producer.matches(declaration).count(),
-            4,
-            "generated-C ABI declaration changed"
-        );
-    }
+    assert_load_types(&producer);
 
     let mask = if width == 64 {
         u64::MAX
