@@ -914,6 +914,7 @@ pub const SHARDS: &[Shard] = &[
         60,
         &[
             "unknown-packed-select",
+            "selector-history",
             "packed-select-forms",
             "signed-packed-select",
             "wide-packed-index",

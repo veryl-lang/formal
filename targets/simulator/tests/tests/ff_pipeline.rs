@@ -502,3 +502,6 @@ mod dual_slot_upper;
 
 #[path = "ff_pipeline/dual_slot_chunks.rs"]
 mod dual_slot_chunks;
+
+#[path = "ff_pipeline/selector_history.rs"]
+mod selector_history;

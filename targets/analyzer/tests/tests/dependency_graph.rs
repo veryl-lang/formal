@@ -1,6 +1,8 @@
 //! Finite source graphs and hierarchy summaries compared with independent transitive
 //! closure. Three-node graph enumeration and selected feedback/incomplete-effect
 //! fixtures do not establish arbitrary graph size or general summary completeness.
+//! Guarded comparisons exhaust six directed edges placed in neither branch
+//! or one arm of a single two-state selector. Each arm has its own closure.
 
 use veryl_analyzer::{Analyzer, AnalyzerError, Context, comb_loop_detect, ir};
 use veryl_metadata::Metadata;
@@ -145,5 +147,137 @@ fn incomplete_effect_does_not_claim_a_complete_negative() {
             (independent, false),
             "dependency graph outcome mismatch: incomplete independent={independent}"
         );
+    }
+}
+
+// Each ordered pair of distinct nodes may appear in neither branch, only the
+// true branch, or only the false branch of one bit-valued selector. Diagonal
+// edges are excluded so a cycle requires at least two compatible edges.
+fn guarded_edge_masks(mut case: usize) -> (usize, usize) {
+    let (mut yes, mut no) = (0, 0);
+    for row in 0..3 {
+        for column in 0..3 {
+            if row == column {
+                continue;
+            }
+            let edge = 1 << (row * 3 + column);
+            match case % 3 {
+                1 => yes |= edge,
+                2 => no |= edge,
+                _ => {}
+            }
+            case /= 3;
+        }
+    }
+    (yes, no)
+}
+
+fn guarded_arm(mask: usize, input: &str) -> String {
+    let terms = (0..3)
+        .rev()
+        .map(|row| {
+            let mut terms = vec![format!("data[{row}]")];
+            terms.extend(
+                (0..3)
+                    .filter(|&column| mask & (1 << (row * 3 + column)) != 0)
+                    .map(|column| format!("{input}[{column}]")),
+            );
+            format!("({})", terms.join(" ^ "))
+        })
+        .collect::<Vec<_>>();
+    format!("{{{}}}", terms.join(", "))
+}
+
+fn guarded_source(yes: usize, no: usize, hierarchy: bool) -> String {
+    let input = if hierarchy { "i" } else { "state" };
+    let yes = guarded_arm(yes, input);
+    let no = guarded_arm(no, input);
+    if hierarchy {
+        format!(
+            "module SelectLeaf(i: input logic<3>, data: input logic<3>, sel: input bit, y: output logic<3>) {{
+                assign y = if sel ? {yes} : {no};
+            }}
+            module Top(sel: input bit, data: input logic<3>, o: output logic<3>) {{
+                var state: logic<3>;
+                inst leaf: SelectLeaf(i: state, data: data, sel: sel, y: state);
+                assign o = state;
+            }}"
+        )
+    } else {
+        format!(
+            "module Top(sel: input bit, data: input logic<3>, o: output logic<3>) {{
+                var state: logic<3>;
+                always_comb {{ state = if sel ? {yes} : {no}; o = state; }}
+            }}"
+        )
+    }
+}
+
+fn compare_guarded_graph(hierarchy: bool) {
+    let mut mixed_arm_cycles = 0;
+    let mut realizable_cycles = 0;
+    for case in 0..3usize.pow(6) {
+        let (yes, no) = guarded_edge_masks(case);
+        let realizable = cyclic(yes) || cyclic(no);
+        realizable_cycles += usize::from(realizable);
+        mixed_arm_cycles += usize::from(!realizable && cyclic(yes | no));
+        assert_eq!(
+            analyze(&guarded_source(yes, no, hierarchy), false),
+            (realizable, true),
+            "guarded dependency graph mismatch: true={yes} false={no} hierarchy={hierarchy}"
+        );
+    }
+    assert_eq!((realizable_cycles, mixed_arm_cycles), (416, 204));
+}
+
+#[test]
+fn guarded_graph_branches_match_separate_closures() {
+    compare_guarded_graph(false);
+}
+
+#[test]
+fn guarded_graph_summary_preserves_branch_exclusion() {
+    compare_guarded_graph(true);
+}
+
+#[test]
+fn guarded_graph_keeps_instance_choices_independent() {
+    for left in 0..2 {
+        for right in 0..2 {
+            for feedback in [false, true] {
+                let left_input = if feedback { "b" } else { "data" };
+                let code = format!(
+                    "module IfLeaf(i: input logic, sel: input bit, y: output logic<2>) {{
+                        assign y = if sel ? {{i, 1'b0}} : {{1'b0, i}};
+                    }}
+                    module Top(sa: input bit, sb: input bit, data: input logic, out: output logic<2>) {{
+                        var ya: logic<2>;
+                        var yb: logic<2>;
+                        var a: logic;
+                        var b: logic;
+                        inst left: IfLeaf(i: {left_input}, sel: sa, y: ya);
+                        inst right: IfLeaf(i: a, sel: sb, y: yb);
+                        assign a = ya[{left}];
+                        assign b = yb[{right}];
+                        assign out = {{a, b}};
+                    }}"
+                );
+                // Enumerate external selector values, not compiler branch IDs.
+                // Bit 1 is a <- b and bit 3 is b <- a in the oracle's matrix.
+                let loop_choices = (0..4)
+                    .filter(|&sel| {
+                        let a_from_b = feedback && sel & 1 == left;
+                        let b_from_a = (sel >> 1) & 1 == right;
+                        cyclic((usize::from(a_from_b) << 1) | (usize::from(b_from_a) << 3))
+                    })
+                    .count();
+                assert_eq!(loop_choices, usize::from(feedback));
+                assert_eq!(
+                    analyze(&code, false),
+                    (loop_choices != 0, true),
+                    "guarded instance graph mismatch: left={left} right={right} feedback={feedback}"
+                );
+            }
+        }
     }
 }

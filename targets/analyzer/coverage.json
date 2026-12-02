@@ -1068,8 +1068,8 @@
       "operators": "dependency graph",
       "native": "Foundation components only",
       "big": "No whole-graph Kani proof",
-      "direct": "Small graphs · cycles · dependencies",
-      "remaining": "Arbitrary graph sizes are out of scope",
+      "direct": "Small graphs, summary edges, and 729 guarded edge assignments each through direct and hierarchical source; eight feedback/control pairs for independent instances",
+      "remaining": "Arbitrary graph sizes, multiple interacting selectors and X/Z branch conditions are outside this comparison",
       "assumptions": [
         "Checks use finite comparison contracts and enumeration of small graphs."
       ],
@@ -1081,6 +1081,9 @@
       "contracts": {
         "kani": [],
         "direct": [
+          "graph-guarded-instances",
+          "graph-guarded-direct",
+          "graph-guarded-summary",
           "graph-direct",
           "graph-hierarchy",
           "graph-summary",

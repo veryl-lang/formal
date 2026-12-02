@@ -11,7 +11,49 @@ use std::fs;
 use std::path::Path;
 use veryl_formal_runner::{Contract, Mutation};
 
-pub static NATIVE: [Contract; 127] = [
+pub static NATIVE: [Contract; 133] = [
+    Contract {
+        name: "selected-rhs-commit-interpreter",
+        group: "selector-history",
+        harness: "selector_history::interpreter_selected_rhs_commit",
+        message: "simulator selected RHS commit mismatch",
+        covers: &[],
+    },
+    Contract {
+        name: "selected-rhs-commit-cranelift",
+        group: "selector-history",
+        harness: "selector_history::cranelift_selected_rhs_commit",
+        message: "simulator selected RHS commit mismatch",
+        covers: &[],
+    },
+    Contract {
+        name: "selected-rhs-commit-aot-c",
+        group: "selector-history",
+        harness: "selector_history::aot_c_selected_rhs_commit",
+        message: "simulator selected RHS commit mismatch",
+        covers: &[],
+    },
+    Contract {
+        name: "selector-history-interpreter",
+        group: "selector-history",
+        harness: "selector_history::interpreter_selector_history",
+        message: "simulator selector history mismatch",
+        covers: &[],
+    },
+    Contract {
+        name: "selector-history-cranelift",
+        group: "selector-history",
+        harness: "selector_history::cranelift_selector_history",
+        message: "simulator selector history mismatch",
+        covers: &[],
+    },
+    Contract {
+        name: "selector-history-aot-c",
+        group: "selector-history",
+        harness: "selector_history::aot_c_selector_history",
+        message: "simulator selector history mismatch",
+        covers: &[],
+    },
     Contract {
         name: "dual-slot-chunks-interpreter",
         group: "dual-slot-chunk-history",
@@ -778,6 +820,75 @@ pub fn mutations(repo: &Path, selected: &[&'static Contract]) -> Vec<Mutation> {
     let log_path = "veryl/crates/simulator/src/ir/write_log.rs";
     let log = fs::read_to_string(repo.join(log_path)).unwrap();
     let mut result = Vec::new();
+    for contract in selected.iter().filter(|c| c.group == "selector-history") {
+        let (name, path, anchor, old, new) = match contract.name {
+            "selector-history-interpreter" => (
+                "selector-history-interpreter-suppress-later-commits",
+                "veryl/crates/simulator/src/ir/statement.rs",
+                "impl AssignStatement {",
+                "            let Some(idx) = dyn_sel.index_expr.eval(mask_cache).to_usize() else {\n                return;\n            };",
+                "            let Some(idx) = dyn_sel.index_expr.eval(mask_cache).to_usize() else {\n                crate::ir::write_log::clear_event_write_log();\n                return;\n            };",
+            ),
+            "selector-history-cranelift" => (
+                "selector-history-cranelift-end-event-on-invalid",
+                "veryl/crates/simulator/src/backend/cranelift/statement.rs",
+                "impl ProtoAssignStatement {",
+                "            let dyn_mask = mask_out_of_range(context, builder, in_range, dyn_mask, wide);",
+                "            if let Some(valid) = in_range {\n                let body = builder.create_block();\n                let abort = builder.create_block();\n                builder.ins().brif(valid, body, &[], abort, &[]);\n                builder.switch_to_block(abort);\n                builder.ins().return_(&[]);\n                builder.switch_to_block(body);\n            }\n            let dyn_mask = mask_out_of_range(context, builder, in_range, dyn_mask, wide);",
+            ),
+            "selector-history-aot-c" => (
+                "selector-history-aot-c-end-event-on-invalid",
+                "veryl/crates/simulator/src/backend/aot_c/emit.rs",
+                "fn emit_event_ff_assign_wide_dynsel_general(",
+                "            {g0}if (_sh < {dw}ull) {{ {inner} }}{g1} }}",
+                "            if (_di_raw > {max_idx} || _sh >= {dw}ull) return; {g0}if (_sh < {dw}ull) {{ {inner} }}{g1} }}",
+            ),
+            "selected-rhs-commit-interpreter" => (
+                "selected-rhs-commit-interpreter-skip-invalid-read",
+                "veryl/crates/simulator/src/ir/statement.rs",
+                "impl AssignStatement {",
+                "        let value = self.expr.eval(mask_cache);",
+                "        if self.ff_log_offset.is_some()\n            && self.dynamic_select.is_some()\n            && let Expression::Variable { dynamic_select: Some(rhs), .. } = &self.expr\n            && rhs.index_expr.eval(mask_cache).to_usize()\n                .and_then(|index| rhs.write_bounds(index, usize::MAX)).is_none()\n        {\n            return;\n        }\n        let value = self.expr.eval(mask_cache);",
+            ),
+            "selected-rhs-commit-cranelift" => (
+                "selected-rhs-commit-cranelift-skip-invalid-read",
+                "veryl/crates/simulator/src/backend/cranelift/statement.rs",
+                "impl ProtoAssignStatement {",
+                "            let dyn_mask = mask_out_of_range(context, builder, in_range, dyn_mask, wide);",
+                "            let dyn_mask = mask_out_of_range(context, builder, in_range, dyn_mask, wide);\n            let dyn_mask = if emit_log\n                && let crate::ir::ProtoExpression::Variable { dynamic_select: Some(rhs), .. } = &self.expr\n            {\n                let (_, valid, _) = build_dynamic_select_shift_checked(rhs, context, builder)?;\n                mask_out_of_range(context, builder, valid, dyn_mask, wide)\n            } else {\n                dyn_mask\n            };",
+            ),
+            "selected-rhs-commit-aot-c" => (
+                "selected-rhs-commit-aot-c-skip-invalid-read",
+                "veryl/crates/simulator/src/backend/aot_c/emit.rs",
+                "fn emit_event_ff_assign_wide_dynsel_general(",
+                "    let (g0, g1) = oob_guard(\"_di_raw\", ds.index_expr.width(), ne);",
+                "    let (g0, g1) = oob_guard(\"_di_raw\", ds.index_expr.width(), ne);\n    let (g0, g1) = match &a.expr {\n        ProtoExpression::Variable { dynamic_select: Some(rhs), .. } => (\n            format!(\"if ((uint64_t)({}) < {}ull) {{ {g0}\", emit_expr(&rhs.index_expr)?, rhs.num_elements),\n            format!(\"{g1} }}\"),\n        ),\n        _ => (g0, g1),\n    };",
+            ),
+            _ => unreachable!(),
+        };
+        let original = fs::read_to_string(repo.join(path)).unwrap();
+        let start = original
+            .find(anchor)
+            .expect("selector history mutation function moved");
+        let (prefix, body) = original.split_at(start);
+        let end = body
+            .find("\n}")
+            .expect("selector history mutation body moved")
+            + 2;
+        let (body, suffix) = body.split_at(end);
+        assert_eq!(
+            body.matches(old).count(),
+            1,
+            "selector history mutation site changed"
+        );
+        let body = body.replace(old, new);
+        result.push(Mutation {
+            name,
+            contract,
+            path,
+            source: format!("{prefix}{body}{suffix}"),
+        });
+    }
     for contract in selected.iter().filter(|c| c.group == "ff-pipeline") {
         for (suffix, path, original, function, old, new) in [
             (
