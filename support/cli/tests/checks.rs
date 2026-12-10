@@ -140,7 +140,35 @@ fn value_shards_partition_every_proof_and_production_mutation() {
         .copied()
         .filter(|c| c.starts_with("power signed class "))
         .collect();
-    assert_eq!(signed_power_covers, signed_power_diagnostics);
+    // Dividend-width endpoints belong only to their own storage partition.
+    let mut expected_power_covers = signed_power_diagnostics;
+    for (contract, boundaries) in [
+        (
+            "signedpow256-div-nonnegative-native-context",
+            [
+                "nonnegative dividend width 1 is reachable",
+                "nonnegative dividend width 64 is reachable",
+            ],
+        ),
+        (
+            "signedpow256-div-nonnegative-big-context",
+            [
+                "nonnegative dividend width 65 is reachable",
+                "nonnegative dividend width 128 is reachable",
+            ],
+        ),
+    ] {
+        for boundary in boundaries {
+            let owners: Vec<_> = all
+                .iter()
+                .filter(|c| c.covers.contains(&boundary))
+                .map(|c| c.name)
+                .collect();
+            assert_eq!(owners, [contract]);
+            expected_power_covers.insert(boundary);
+        }
+    }
+    assert_eq!(signed_power_covers, expected_power_covers);
     let ones_covers: BTreeSet<_> = all
         .iter()
         .filter(|c| c.name.starts_with("ones256-") && !c.name.ends_with("-api"))
