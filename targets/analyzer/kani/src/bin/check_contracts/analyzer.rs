@@ -1019,10 +1019,25 @@ pub static CONTRACTS: [Contract; 479] = [
     },
     Contract {
         group: "public-big-values",
-        name: "signedpow256-div-nonnegative-context",
-        harness: "public_big_ops::signed_power_two::wide_signed_power_div_nonnegative_context_matches_reference",
+        name: "signedpow256-div-nonnegative-native-context",
+        harness: "public_big_ops::signed_power_two::wide_signed_power_div_nonnegative_native_context_matches_reference",
         message: "wide operator semantics mismatch",
-        covers: &["power signed class nonnegative context is reachable"],
+        covers: &[
+            "power signed class nonnegative context is reachable",
+            "nonnegative dividend width 1 is reachable",
+            "nonnegative dividend width 64 is reachable",
+        ],
+    },
+    Contract {
+        group: "public-big-values",
+        name: "signedpow256-div-nonnegative-big-context",
+        harness: "public_big_ops::signed_power_two::wide_signed_power_div_nonnegative_big_context_matches_reference",
+        message: "wide operator semantics mismatch",
+        covers: &[
+            "power signed class nonnegative context is reachable",
+            "nonnegative dividend width 65 is reachable",
+            "nonnegative dividend width 128 is reachable",
+        ],
     },
     Contract {
         group: "public-big-values",

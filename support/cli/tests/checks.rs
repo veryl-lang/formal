@@ -596,7 +596,8 @@ fn value_shards_partition_every_proof_and_production_mutation() {
                     "signedpow256-word-api" => "power signed word minimum width is reachable",
                     "signedpow256-domain-api" => "power signed domain native native is reachable",
                     "signedpow256-div" => "power signed class minimum nonunit divisor is reachable",
-                    "signedpow256-div-nonnegative-context" => {
+                    "signedpow256-div-nonnegative-native-context"
+                    | "signedpow256-div-nonnegative-big-context" => {
                         "power signed class nonnegative context is reachable"
                     }
                     "signedpow256-div-negative-context" => {

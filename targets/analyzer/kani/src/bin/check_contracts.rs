@@ -5,13 +5,24 @@ use std::path::PathBuf;
 use veryl_formal_runner::{Backend, Mode, Options, Runner, USAGE};
 
 fn main() {
-    let options = Options::parse(std::env::args().skip(1)).unwrap_or_else(|error| {
+    let mut options = Options::parse(std::env::args().skip(1)).unwrap_or_else(|error| {
         eprintln!("{error}\n{USAGE}");
         std::process::exit(2)
     });
     if options.help {
         println!("{USAGE}");
         return;
+    }
+    // Preserve requests for the full original-domain nonnegative division check.
+    let requested = options.contracts.len();
+    options
+        .contracts
+        .retain(|name| name != "signedpow256-div-nonnegative-context");
+    if options.contracts.len() != requested {
+        options.contracts.extend([
+            "signedpow256-div-nonnegative-native-context".to_owned(),
+            "signedpow256-div-nonnegative-big-context".to_owned(),
+        ]);
     }
     let contracts = options
         .select("analyzer", &analyzer::CONTRACTS)
