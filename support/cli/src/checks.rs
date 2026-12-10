@@ -440,6 +440,7 @@ pub const SHARDS: &[Shard] = &[
         &[
             "numeric256-add",
             "numeric256-add-api",
+            "equality256-reference",
             "equality256-eq",
             "equality256-ne",
             "equality256-wild-eq",

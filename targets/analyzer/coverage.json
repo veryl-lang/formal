@@ -168,10 +168,12 @@
       "remaining": "Case equality and floating point are out of scope",
       "assumptions": [
         "Kernels cover normalized, equal-width 65–128-bit operands over all 4-state inputs.",
+        "A separate model proof checks the padded equality fold against the scalar truth table for equal-width 1–128-bit inputs.",
         "At least one original operand is BigUint. Common operand width and result width are checked independently.",
         "Known-bit mismatches take precedence over X/Z. Wildcards apply to RHS X/Z bits."
       ],
       "files": [
+        "semantics/src/comparison.rs",
         "targets/analyzer/kani/src/public_comparison.rs",
         "targets/analyzer/kani/src/public_big_ops/followup.rs",
         "targets/analyzer/tests/tests/comparison.rs"
@@ -183,6 +185,7 @@
       "reviewed": true,
       "contracts": {
         "kani": [
+          "equality256-reference",
           "equality256-eq",
           "equality256-ne",
           "equality256-wild-eq",

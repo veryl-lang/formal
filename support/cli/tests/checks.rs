@@ -774,6 +774,7 @@ fn value_shards_partition_every_proof_and_production_mutation() {
                     | "wiring256-greater-eq" => "wiring ordering signed operands are reachable",
                     "numeric256-add-api" => "addition API carry into high half is reachable",
                     "numeric256-add" => "numeric addition carry into bit128 is reachable",
+                    "equality256-reference" => "a matching RHS wildcard is reachable",
                     "equality256-eq" => "wide equality upper unknown is reachable",
                     "equality256-ne" => "wide equality upper unknown is reachable",
                     "equality256-wild-eq" => "wide equality upper unknown is reachable",
