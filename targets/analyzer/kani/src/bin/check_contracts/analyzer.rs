@@ -6722,6 +6722,7 @@ pub fn uses_extended_logical_timeout(contract: &Contract) -> bool {
                 | "logical256-or-big-native"
                 | "logical256-or-big-big"
                 | "conversion256-bigint"
+                | "numeric256-add-api"
                 | "numeric256-order-api"
                 | "ordering256-less-unsigned"
                 | "ordering256-less-signed"
