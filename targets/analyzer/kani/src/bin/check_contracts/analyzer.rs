@@ -251,7 +251,7 @@ const PUBLIC_WIDTH4_WILDCARD_NOT_EQUAL_COVERS: &[&str] = &[
     "public width4 wildcard inequality known mismatch survives RHS wildcard",
 ];
 
-pub static CONTRACTS: [Contract; 479] = [
+pub static CONTRACTS: [Contract; 480] = [
     Contract {
         group: "expression-context",
         name: "resolved-type-copy-update",
