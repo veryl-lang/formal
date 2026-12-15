@@ -6672,7 +6672,10 @@ pub fn uses_large_context_timeout(contract: &Contract) -> bool {
                 | "signedpow256-div-negative-context"
                 | "division256-self-div-signed-context"
                 | "division256-self-rem-signed-context"
+                | "equality256-eq"
                 | "equality256-ne"
+                | "equality256-wild-eq"
+                | "equality256-wild-ne"
         )
 }
 
@@ -6737,10 +6740,6 @@ pub fn uses_extended_logical_timeout(contract: &Contract) -> bool {
                 | "ordering256-greater-eq-unsigned"
                 | "ordering256-greater-eq-signed"
                 | "ordering256-greater-eq-unknown"
-                | "equality256-eq"
-                | "equality256-ne"
-                | "equality256-wild-eq"
-                | "equality256-wild-ne"
                 | "arithmetic256-add"
                 | "arithmetic256-sub"
                 | "arithmetic256-neg"
