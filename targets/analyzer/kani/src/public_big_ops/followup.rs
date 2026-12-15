@@ -67,6 +67,7 @@ pub(super) fn wide_input(w: usize) -> (Value, Operand) {
 // existing expansion contract summarizes the actual boolean-result expansion.
 fn equality<const K: u8>() {
     init();
+    multiplication::reset_product_mask();
     let w = usize::from(kani::any::<u8>() & 63) + 65;
     let out = usize::from(kani::any::<u8>() & 127) + 1;
     let outer: bool = kani::any();
@@ -441,6 +442,10 @@ fn wiring<const K: u8>() {
 #[kani::unwind(129)]
 #[kani::use_stub_set(numeric256)]
 #[kani::stub(veryl_analyzer::value::Value::expand, expanded)]
+#[kani::stub(
+    crate::public_big_ops::cached_mask,
+    crate::public_big_ops::multiplication::product_mask
+)]
 fn wide_equality_eq_matches_scalar() {
     equality::<0>();
 }
@@ -449,6 +454,10 @@ fn wide_equality_eq_matches_scalar() {
 #[kani::unwind(129)]
 #[kani::use_stub_set(numeric256)]
 #[kani::stub(veryl_analyzer::value::Value::expand, expanded)]
+#[kani::stub(
+    crate::public_big_ops::cached_mask,
+    crate::public_big_ops::multiplication::product_mask
+)]
 fn wide_equality_ne_matches_scalar() {
     equality::<1>();
 }
@@ -457,6 +466,10 @@ fn wide_equality_ne_matches_scalar() {
 #[kani::unwind(129)]
 #[kani::use_stub_set(numeric256)]
 #[kani::stub(veryl_analyzer::value::Value::expand, expanded)]
+#[kani::stub(
+    crate::public_big_ops::cached_mask,
+    crate::public_big_ops::multiplication::product_mask
+)]
 fn wide_equality_wild_eq_matches_scalar() {
     equality::<2>();
 }
@@ -465,6 +478,10 @@ fn wide_equality_wild_eq_matches_scalar() {
 #[kani::unwind(129)]
 #[kani::use_stub_set(numeric256)]
 #[kani::stub(veryl_analyzer::value::Value::expand, expanded)]
+#[kani::stub(
+    crate::public_big_ops::cached_mask,
+    crate::public_big_ops::multiplication::product_mask
+)]
 fn wide_equality_wild_ne_matches_scalar() {
     equality::<3>();
 }
