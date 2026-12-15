@@ -6743,6 +6743,8 @@ pub fn uses_extended_logical_timeout(contract: &Contract) -> bool {
                 | "arithmetic256-add"
                 | "arithmetic256-sub"
                 | "arithmetic256-neg"
+                | "arithmetic256-plus"
+                | "wiring256-plus"
                 | "assignment256-big-native"
                 | "assignment256-big-big"
                 | "bitwise256-and"
