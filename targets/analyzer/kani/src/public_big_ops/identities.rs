@@ -187,19 +187,11 @@ fn observed_expand(value: &Value, width: usize, signed: bool) -> std::borrow::Co
 }
 
 // K0: x*unit; K1: unit*x; K2: unsigned x/1; K3: unsigned x%1.
-fn check<const K: u8, const ORIGINAL: bool>() -> (Operand, Operand, usize, bool, u128, u128) {
+fn check<const K: u8>() {
     init();
     let width = usize::from(kani::any::<u8>() & 63) + 65;
-    let left = if ORIGINAL {
-        usize::from(kani::any::<u8>() & 127) + 1
-    } else {
-        width
-    };
-    let right = if ORIGINAL {
-        usize::from(kani::any::<u8>() & 127) + 1
-    } else {
-        width
-    };
+    let left = usize::from(kani::any::<u8>() & 127) + 1;
+    let right = usize::from(kani::any::<u8>() & 127) + 1;
     kani::assume(left <= width && right <= width);
     let unit = if K < 2 {
         u128::from(kani::any::<bool>())
@@ -231,9 +223,7 @@ fn check<const K: u8, const ORIGINAL: bool>() -> (Operand, Operand, usize, bool,
         Op::Rem
     };
     let output = op.eval_value_binary(&x, &y, width, sign, &mut MaskCache::default());
-    if ORIGINAL {
-        assert!(unsafe { CALLS } == 2, "wide operator semantics mismatch");
-    }
+    assert!(unsafe { CALLS } == 2, "wide operator semantics mismatch");
     // Integer multiplication is commutative. Put the bounded factor second in
     // the independent shift/add reference even for the unit*x production arm.
     let expected = if K < 2 {
@@ -260,7 +250,18 @@ fn check<const K: u8, const ORIGINAL: bool>() -> (Operand, Operand, usize, bool,
     result(&output, width, sign, p, read_logic(expected, 0, p));
     preserve(&x, a);
     preserve(&y, b);
-    (a, b, width, sign, number, factor)
+    // Exercise the former prepared-input witnesses in their equal-width domain.
+    if left == width && right == width {
+        cover_common(a, b, width, sign, number);
+        if K < 2 {
+            cover_multiply(factor, sign);
+        }
+    }
+    let unit_operand = if K == 1 { a } else { b };
+    cover_context(a, b, width, sign, unit_operand);
+    if K < 2 {
+        cover_context_multiply(unit_operand, sign);
+    }
 }
 fn cover_common(a: Operand, b: Operand, width: usize, sign: bool, number: u128) {
     let mask = u128::MAX >> (128 - width);
@@ -322,45 +323,13 @@ fn cover_context_multiply(unit: Operand, sign: bool) {
 #[kani::proof]
 #[kani::unwind(129)]
 #[kani::use_stub_set(numeric256)]
-#[kani::stub(veryl_analyzer::value::Value::expand, super::prepared_wide)]
-#[kani::stub(<&num_bigint::BigUint as std::ops::Mul<&num_bigint::BigUint>>::mul, mul_units)]
-#[kani::stub(<&num_bigint::BigUint as std::ops::Div<&num_bigint::BigUint>>::div, div_unit)]
-#[kani::stub(<&num_bigint::BigUint as std::ops::Rem<&num_bigint::BigUint>>::rem, rem_unit)]
-#[kani::stub(veryl_analyzer::value::ValueBigUint::to_bigint, reject_conversion)]
-fn wide_unit_mul_right_prepared_matches_reference() {
-    let (a, b, w, s, n, u) = check::<0, false>();
-    cover_common(a, b, w, s, n);
-    cover_multiply(u, s);
-}
-
-#[kani::proof]
-#[kani::unwind(129)]
-#[kani::use_stub_set(numeric256)]
 #[kani::stub(veryl_analyzer::value::Value::expand, observed_expand)]
 #[kani::stub(<&num_bigint::BigUint as std::ops::Mul<&num_bigint::BigUint>>::mul, mul_units)]
 #[kani::stub(<&num_bigint::BigUint as std::ops::Div<&num_bigint::BigUint>>::div, div_unit)]
 #[kani::stub(<&num_bigint::BigUint as std::ops::Rem<&num_bigint::BigUint>>::rem, rem_unit)]
 #[kani::stub(veryl_analyzer::value::ValueBigUint::to_bigint, reject_conversion)]
 fn wide_unit_mul_right_context_matches_reference() {
-    let (a, b, w, s, n, u) = check::<0, true>();
-    cover_common(a, b, w, s, n);
-    cover_multiply(u, s);
-    cover_context(a, b, w, s, b);
-    cover_context_multiply(b, s);
-}
-
-#[kani::proof]
-#[kani::unwind(129)]
-#[kani::use_stub_set(numeric256)]
-#[kani::stub(veryl_analyzer::value::Value::expand, super::prepared_wide)]
-#[kani::stub(<&num_bigint::BigUint as std::ops::Mul<&num_bigint::BigUint>>::mul, mul_units)]
-#[kani::stub(<&num_bigint::BigUint as std::ops::Div<&num_bigint::BigUint>>::div, div_unit)]
-#[kani::stub(<&num_bigint::BigUint as std::ops::Rem<&num_bigint::BigUint>>::rem, rem_unit)]
-#[kani::stub(veryl_analyzer::value::ValueBigUint::to_bigint, reject_conversion)]
-fn wide_unit_mul_left_prepared_matches_reference() {
-    let (a, b, w, s, n, u) = check::<1, false>();
-    cover_common(a, b, w, s, n);
-    cover_multiply(u, s);
+    check::<0>();
 }
 
 #[kani::proof]
@@ -372,28 +341,7 @@ fn wide_unit_mul_left_prepared_matches_reference() {
 #[kani::stub(<&num_bigint::BigUint as std::ops::Rem<&num_bigint::BigUint>>::rem, rem_unit)]
 #[kani::stub(veryl_analyzer::value::ValueBigUint::to_bigint, reject_conversion)]
 fn wide_unit_mul_left_context_matches_reference() {
-    let (a, b, w, s, n, u) = check::<1, true>();
-    cover_common(a, b, w, s, n);
-    cover_multiply(u, s);
-    cover_context(a, b, w, s, a);
-    cover_context_multiply(a, s);
-}
-
-#[kani::proof]
-#[kani::unwind(129)]
-#[kani::use_stub_set(numeric256)]
-#[kani::stub(veryl_analyzer::value::Value::expand, super::prepared_wide)]
-#[kani::stub(<&num_bigint::BigUint as std::ops::Mul<&num_bigint::BigUint>>::mul, mul_units)]
-#[kani::stub(<&num_bigint::BigUint as std::ops::Div<&num_bigint::BigUint>>::div, div_unit)]
-#[kani::stub(<&num_bigint::BigUint as std::ops::Rem<&num_bigint::BigUint>>::rem, rem_unit)]
-#[kani::stub(veryl_analyzer::value::ValueBigUint::to_bigint, reject_conversion)]
-#[kani::stub(
-    veryl_analyzer::value::ValueU64::divide_remainder,
-    reject_native_division
-)]
-fn wide_unit_div_one_prepared_matches_reference() {
-    let (a, b, w, s, n, u) = check::<2, false>();
-    cover_common(a, b, w, s, n);
+    check::<1>();
 }
 
 #[kani::proof]
@@ -409,26 +357,7 @@ fn wide_unit_div_one_prepared_matches_reference() {
     reject_native_division
 )]
 fn wide_unit_div_one_context_matches_reference() {
-    let (a, b, w, s, n, u) = check::<2, true>();
-    cover_common(a, b, w, s, n);
-    cover_context(a, b, w, s, b);
-}
-
-#[kani::proof]
-#[kani::unwind(129)]
-#[kani::use_stub_set(numeric256)]
-#[kani::stub(veryl_analyzer::value::Value::expand, super::prepared_wide)]
-#[kani::stub(<&num_bigint::BigUint as std::ops::Mul<&num_bigint::BigUint>>::mul, mul_units)]
-#[kani::stub(<&num_bigint::BigUint as std::ops::Div<&num_bigint::BigUint>>::div, div_unit)]
-#[kani::stub(<&num_bigint::BigUint as std::ops::Rem<&num_bigint::BigUint>>::rem, rem_unit)]
-#[kani::stub(veryl_analyzer::value::ValueBigUint::to_bigint, reject_conversion)]
-#[kani::stub(
-    veryl_analyzer::value::ValueU64::divide_remainder,
-    reject_native_division
-)]
-fn wide_unit_rem_one_prepared_matches_reference() {
-    let (a, b, w, s, n, u) = check::<3, false>();
-    cover_common(a, b, w, s, n);
+    check::<2>();
 }
 
 #[kani::proof]
@@ -444,7 +373,5 @@ fn wide_unit_rem_one_prepared_matches_reference() {
     reject_native_division
 )]
 fn wide_unit_rem_one_context_matches_reference() {
-    let (a, b, w, s, n, u) = check::<3, true>();
-    cover_common(a, b, w, s, n);
-    cover_context(a, b, w, s, b);
+    check::<3>();
 }

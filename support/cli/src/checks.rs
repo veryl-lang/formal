@@ -368,13 +368,9 @@ pub const SHARDS: &[Shard] = &[
         &[
             "unit256-api",
             "unit256-div-one-reference",
-            "identity256-mul-right",
             "identity256-mul-right-context",
-            "identity256-mul-left",
             "identity256-mul-left-context",
-            "identity256-div-one",
             "identity256-div-one-context",
-            "identity256-rem-one",
             "identity256-rem-one-context",
         ],
     ),
