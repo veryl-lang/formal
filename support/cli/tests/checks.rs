@@ -254,7 +254,10 @@ fn value_shards_partition_every_proof_and_production_mutation() {
         "signedpow256-div-negative-context",
         "division256-self-div-signed-context",
         "division256-self-rem-signed-context",
+        "equality256-eq",
         "equality256-ne",
+        "equality256-wild-eq",
+        "equality256-wild-ne",
         "signedq256-div-positive-positive-context",
         "signedq256-div-positive-negative-context",
         "signedq256-div-negative-positive-context",
@@ -327,6 +330,8 @@ fn value_shards_partition_every_proof_and_production_mutation() {
                         | "logical256-or-big-native"
                         | "logical256-or-big-big"
                         | "conversion256-bigint"
+                        | "numeric256-add-api"
+                        | "equality256-reference"
                         | "numeric256-order-api"
                         | "ordering256-less-unsigned"
                         | "ordering256-less-signed"
@@ -340,13 +345,11 @@ fn value_shards_partition_every_proof_and_production_mutation() {
                         | "ordering256-greater-eq-unsigned"
                         | "ordering256-greater-eq-signed"
                         | "ordering256-greater-eq-unknown"
-                        | "equality256-eq"
-                        | "equality256-ne"
-                        | "equality256-wild-eq"
-                        | "equality256-wild-ne"
                         | "arithmetic256-add"
                         | "arithmetic256-sub"
                         | "arithmetic256-neg"
+                        | "arithmetic256-plus"
+                        | "wiring256-plus"
                         | "assignment256-big-native"
                         | "assignment256-big-big"
                         | "bitwise256-and"
