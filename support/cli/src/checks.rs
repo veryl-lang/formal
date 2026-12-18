@@ -1120,7 +1120,7 @@ pub fn plan(check: &str, suite: &str, mode: Mode) -> Result<Plan> {
                 "fmt --manifest-path targets/emitter/tests/Cargo.toml --check",
             ));
             steps.push(Invocation::cargo(
-                "test --locked --manifest-path targets/emitter/tests/Cargo.toml",
+                "test --locked --no-fail-fast --manifest-path targets/emitter/tests/Cargo.toml",
             ));
             steps.push(Invocation::adapter("run --locked --manifest-path targets/emitter/tests/Cargo.toml --example check_contracts --", &[], mode));
             steps.push(Invocation::adapter("run --locked --manifest-path targets/emitter/tests/Cargo.toml --example check_cross_contracts --", &[], mode));
