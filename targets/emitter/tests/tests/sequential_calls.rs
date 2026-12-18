@@ -1,8 +1,10 @@
 //! Finite cross-target trace of FF prior-state reads and a pure function call.
 //! A two-bit source fixture runs through real interpreter/JIT/AOT-C, emitted SV,
 //! and synthesized cells. All three-instant en/data histories are enumerated
-//! from reset. Function output arguments, global effects, X/Z, RAM, and arbitrary
-//! scheduling histories are outside this source-to-hardware comparison.
+//! from reset. A pure call and a split into local bits followed by bitwise
+//! complement must produce the same registered value on every edge. Function
+//! output arguments, global effects, X/Z, RAM, and arbitrary scheduling histories
+//! are outside this source-to-hardware comparison.
 #[path = "../../../synthesizer/tests/tests/common/clock.rs"]
 mod clocks;
 mod common;
@@ -22,7 +24,7 @@ use veryl_synthesizer::{
 };
 const SOURCE: &str = include_str!("../../../simulator/fixtures/call_ff.veryl");
 
-const PORTS: [&str; 4] = ["q", "previous", "side", "returned"];
+const PORTS: [&str; 5] = ["q", "previous", "side", "returned", "via_locals"];
 fn expected(state: &mut [u8; 4], en: u8, a: u8) {
     if en != 0 {
         let old = state[0];
@@ -30,14 +32,15 @@ fn expected(state: &mut [u8; 4], en: u8, a: u8) {
     }
 }
 // Each history starts from reset. The low three bits encode its first edge.
-fn trace(mut history: usize) -> [(u8, u8, [u8; 4]); 3] {
+fn trace(mut history: usize) -> [(u8, u8, [u8; 5]); 3] {
     let mut state = [0; 4];
     std::array::from_fn(|_| {
         let a = (history % 4) as u8;
         let en = ((history / 4) % 2) as u8;
         history /= 8;
         expected(&mut state, en, a);
-        (en, a, state)
+        let [q, previous, side, returned] = state;
+        (en, a, [q, previous, side, returned, returned])
     })
 }
 fn word(gate: &GateModule, nets: &[u32], values: &HashMap<u32, bool>) -> u8 {
@@ -173,18 +176,15 @@ fn compare_native() {
 }
 #[test]
 fn sv_ff_reads() {
-    let mut bench="module testbench;reg clk=0,rst=0,en=0;reg [1:0] a=0;wire [1:0] q,previous,side,returned;prj_Top dut(.*);initial begin\n".to_owned();
+    let mut bench="module testbench;reg clk=0,rst=0,en=0;reg [1:0] a=0;wire [1:0] q,previous,side,returned,via_locals;prj_Top dut(.*);initial begin\n".to_owned();
     let mut outputs = Vec::new();
     for history in 0..512 {
         bench += "clk=0;rst=1;#1;clk=1;#1;clk=0;rst=0;#1;\n";
         for (en, a, state) in trace(history) {
             bench += &format!(
-                "a=2'd{a};en=1'b{en};#1;clk=1;#1;$display(\"case %0d %0d %0d %0d\",q,previous,side,returned);clk=0;#1;\n"
+                "a=2'd{a};en=1'b{en};#1;clk=1;#1;$display(\"case %0d %0d %0d %0d %0d\",q,previous,side,returned,via_locals);clk=0;#1;\n"
             );
-            outputs.push(format!(
-                "{} {} {} {}",
-                state[0], state[1], state[2], state[3]
-            ));
+            outputs.push(state.map(|word| word.to_string()).join(" "));
         }
     }
     bench += "$display(\"complete\");$finish;end endmodule\n";

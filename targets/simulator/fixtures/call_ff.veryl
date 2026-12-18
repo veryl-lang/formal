@@ -7,6 +7,7 @@ module Top(
     previous: output logic<2>,
     side: output logic<2>,
     returned: output logic<2>,
+    via_locals: output logic<2>,
 ) {
     var state: logic<2>;
     var prev: logic<2>;
@@ -21,7 +22,12 @@ module Top(
             prev = 0;
             copied = 0;
             ret = 0;
+            via_locals = 0;
         } else if en {
+            var upper: logic;
+            var lower: logic;
+            {upper, lower} = state + a;
+            via_locals = {~upper, ~lower};
             state = state + a;
             ret = adjust(state + a);
             copied = state + a + 1;

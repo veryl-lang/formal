@@ -130,7 +130,7 @@
       "id": "sequential-cross",
       "title": "Cross-target sequential traces",
       "operators": "",
-      "scope": "FF prior-state/pure-call and two-clock masked-RAM traces",
+      "scope": "FF prior-state reads, equivalent pure-call and block-local results, and two-clock masked-RAM traces",
       "bounds": "Two-bit call fixture; three-instant histories; fixed RAM fixture",
       "native": "",
       "big": "",
