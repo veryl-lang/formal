@@ -113,3 +113,31 @@ pub fn compared_logic(x: Operand, y: Operand, kind: Comparison) -> Logic4 {
         Logic4::Zero
     }
 }
+
+/// IEEE 1800-2023 11.4.5 and 11.4.6. Compare corresponding bits of two
+/// equal-width normalized values. Padding with matching known zeros preserves
+/// logical and wildcard equality, so all 128 bit positions can be visited.
+pub fn compared_prepared_bits(
+    (a_value, a_mask): (u128, u128),
+    (b_value, b_mask): (u128, u128),
+    wildcard: bool,
+    negate: bool,
+) -> Logic4 {
+    let mut mismatch = false;
+    let mut ambiguous = false;
+    for bit in 0..128 {
+        let mask = 1u128 << bit;
+        let a_unknown = (a_mask & mask) != 0;
+        let b_unknown = (b_mask & mask) != 0;
+        let values_differ = ((a_value & mask) != 0) != ((b_value & mask) != 0);
+        mismatch |= !a_unknown & !b_unknown & values_differ;
+        ambiguous |= (a_unknown | b_unknown) & !(wildcard & b_unknown);
+    }
+    if !mismatch && ambiguous {
+        Logic4::X
+    } else if mismatch == negate {
+        Logic4::One
+    } else {
+        Logic4::Zero
+    }
+}

@@ -168,10 +168,12 @@
       "remaining": "Case equality and floating point are out of scope",
       "assumptions": [
         "Kernels cover normalized, equal-width 65–128-bit operands over all 4-state inputs.",
+        "A separate model proof checks the padded equality fold against the scalar truth table for equal-width 1–128-bit inputs.",
         "At least one original operand is BigUint. Common operand width and result width are checked independently.",
         "Known-bit mismatches take precedence over X/Z. Wildcards apply to RHS X/Z bits."
       ],
       "files": [
+        "semantics/src/comparison.rs",
         "targets/analyzer/kani/src/public_comparison.rs",
         "targets/analyzer/kani/src/public_big_ops/followup.rs",
         "targets/analyzer/tests/tests/comparison.rs"
@@ -183,6 +185,7 @@
       "reviewed": true,
       "contracts": {
         "kani": [
+          "equality256-reference",
           "equality256-eq",
           "equality256-ne",
           "equality256-wild-eq",
@@ -663,6 +666,7 @@
         "Byte native arithmetic checks the guarded numeric adapters; a separate word-class theorem validates the independent scalar specification across widths 65–128. Actual Op and signed result constructors execute, while native/unsigned arithmetic branches must be unreachable. These proofs assume mathematical numeric APIs and do not prove num-bigint algorithms.",
         "Only overlapping finite value comparisons in the proved class are omitted; actual operation calls, cache histories, source preservation, storage-boundary pairs and other signed arithmetic cases remain direct.",
         "Signed division/remainder cover all known prepared dividends and divisor magnitudes 2^k for 0 <= k < result width, at result widths 65–128. Both representable divisor signs, zero/minimum dividends and the minimum signed divisor are included. Minimum/-1 encodes its positive intermediate modulo the result width.",
+        "The nonnegative original-operand division proofs cover dividend widths 1–64 and 65–128 separately. Both keep every divisor width 1–128 allowed by the same nonnarrowing result context and check both dividend-width endpoints.",
         "Original widths 1–128 and source flags are independent and nonnarrowing; both expansions are validated against uniquely determined magnitude witnesses. Nonnegative/negative dividend contexts partition the whole class. Shared domain witnesses cover all four storage pairs, all four numerical sign pairs, zero and overflow corners.",
         "The existing general signed conversion theorem preserves every magnitude/sign, including zero and minimum values. Every actual conversion rechecks complete known planes and width. The numeric power-of-two adapter asserts the actual divisor magnitude equals its supplied shift witness on every call, then returns full sign/magnitude results without erasing operands.",
         "Byte native arithmetic and arbitrary 128-bit scalar magnitude coordinates validate the guarded numeric specialization. A separate signed-word theorem checks decoding and modular result encoding. Actual Op and signed result constructors execute; native/unsigned arithmetic paths must be unreachable. Mathematical numeric APIs are assumed, not num-bigint algorithm proofs.",
@@ -832,7 +836,8 @@
           "signedpow256-word-api",
           "signedpow256-domain-api",
           "signedpow256-div",
-          "signedpow256-div-nonnegative-context",
+          "signedpow256-div-nonnegative-native-context",
+          "signedpow256-div-nonnegative-big-context",
           "signedpow256-div-negative-context",
           "signedpow256-rem",
           "signedpow256-rem-nonnegative-context",

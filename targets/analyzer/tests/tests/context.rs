@@ -304,7 +304,7 @@ fn context_cast_boundaries_and_signedness() {
                                 let mut meta_type = Type::new(TypeKind::Type);
                                 meta_type.signed = target_signed;
                                 Expression::Term(Box::new(Factor::Value(Comptime {
-                                    value: ValueVariant::Type(target_type),
+                                    value: ValueVariant::Type(target_type.into()),
                                     r#type: meta_type,
                                     is_const: true,
                                     is_global: true,

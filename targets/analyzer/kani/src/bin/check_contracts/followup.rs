@@ -1048,9 +1048,24 @@ pub fn mutations(repo: &Path, selected: &[&'static Contract]) -> Vec<Mutation> {
                 ),
             );
         }
-        if contract.name == "signedpow256-div-nonnegative-context" {
-            add(
+        let context_mutations = match contract.name {
+            "signedpow256-div-nonnegative-native-context" => Some([
                 "signedpow-div-nonnegative-context-wrong-left-width",
+                "signedpow-div-nonnegative-context-wrong-right-width",
+                "signedpow-div-nonnegative-context-wrong-left-source",
+                "signedpow-div-nonnegative-context-wrong-right-sign",
+            ]),
+            "signedpow256-div-nonnegative-big-context" => Some([
+                "signedpow-div-nonnegative-big-context-wrong-left-width",
+                "signedpow-div-nonnegative-big-context-wrong-right-width",
+                "signedpow-div-nonnegative-big-context-wrong-left-source",
+                "signedpow-div-nonnegative-big-context-wrong-right-sign",
+            ]),
+            _ => None,
+        };
+        if let Some([left_width, right_width, left_source, right_sign]) = context_mutations {
+            add(
+                left_width,
                 scoped(
                     &source,
                     false,
@@ -1060,7 +1075,7 @@ pub fn mutations(repo: &Path, selected: &[&'static Contract]) -> Vec<Mutation> {
                 ),
             );
             add(
-                "signedpow-div-nonnegative-context-wrong-right-width",
+                right_width,
                 scoped(
                     &source,
                     false,
@@ -1070,7 +1085,7 @@ pub fn mutations(repo: &Path, selected: &[&'static Contract]) -> Vec<Mutation> {
                 ),
             );
             add(
-                "signedpow-div-nonnegative-context-wrong-left-source",
+                left_source,
                 scoped(
                     &source,
                     false,
@@ -1080,7 +1095,7 @@ pub fn mutations(repo: &Path, selected: &[&'static Contract]) -> Vec<Mutation> {
                 ),
             );
             add(
-                "signedpow-div-nonnegative-context-wrong-right-sign",
+                right_sign,
                 scoped(
                     &source,
                     false,

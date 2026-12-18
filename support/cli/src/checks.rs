@@ -262,7 +262,8 @@ pub const SHARDS: &[Shard] = &[
             "signedpow256-word-api",
             "signedpow256-domain-api",
             "signedpow256-div",
-            "signedpow256-div-nonnegative-context",
+            "signedpow256-div-nonnegative-native-context",
+            "signedpow256-div-nonnegative-big-context",
             "signedpow256-div-negative-context",
             "signedpow256-rem",
             "signedpow256-rem-nonnegative-context",
@@ -440,6 +441,7 @@ pub const SHARDS: &[Shard] = &[
         &[
             "numeric256-add",
             "numeric256-add-api",
+            "equality256-reference",
             "equality256-eq",
             "equality256-ne",
             "equality256-wild-eq",

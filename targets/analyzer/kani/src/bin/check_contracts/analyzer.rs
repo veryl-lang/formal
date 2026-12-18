@@ -251,7 +251,7 @@ const PUBLIC_WIDTH4_WILDCARD_NOT_EQUAL_COVERS: &[&str] = &[
     "public width4 wildcard inequality known mismatch survives RHS wildcard",
 ];
 
-pub static CONTRACTS: [Contract; 478] = [
+pub static CONTRACTS: [Contract; 480] = [
     Contract {
         group: "expression-context",
         name: "resolved-type-copy-update",
@@ -1019,10 +1019,25 @@ pub static CONTRACTS: [Contract; 478] = [
     },
     Contract {
         group: "public-big-values",
-        name: "signedpow256-div-nonnegative-context",
-        harness: "public_big_ops::signed_power_two::wide_signed_power_div_nonnegative_context_matches_reference",
+        name: "signedpow256-div-nonnegative-native-context",
+        harness: "public_big_ops::signed_power_two::wide_signed_power_div_nonnegative_native_context_matches_reference",
         message: "wide operator semantics mismatch",
-        covers: &["power signed class nonnegative context is reachable"],
+        covers: &[
+            "power signed class nonnegative context is reachable",
+            "nonnegative dividend width 1 is reachable",
+            "nonnegative dividend width 64 is reachable",
+        ],
+    },
+    Contract {
+        group: "public-big-values",
+        name: "signedpow256-div-nonnegative-big-context",
+        harness: "public_big_ops::signed_power_two::wide_signed_power_div_nonnegative_big_context_matches_reference",
+        message: "wide operator semantics mismatch",
+        covers: &[
+            "power signed class nonnegative context is reachable",
+            "nonnegative dividend width 65 is reachable",
+            "nonnegative dividend width 128 is reachable",
+        ],
     },
     Contract {
         group: "public-big-values",
@@ -2737,6 +2752,16 @@ pub static CONTRACTS: [Contract; 478] = [
         covers: &[
             "numeric addition carry into bit128 is reachable",
             "numeric addition carry beyond bit255 is reachable",
+        ],
+    },
+    Contract {
+        group: "public-big-values",
+        name: "equality256-reference",
+        harness: "prepared_equality_fold_matches_general_scalar_comparison",
+        message: "prepared equality fold mismatch",
+        covers: &[
+            "a matching RHS wildcard is reachable",
+            "ordinary ambiguous equality is reachable",
         ],
     },
     Contract {
@@ -6647,7 +6672,10 @@ pub fn uses_large_context_timeout(contract: &Contract) -> bool {
                 | "signedpow256-div-negative-context"
                 | "division256-self-div-signed-context"
                 | "division256-self-rem-signed-context"
+                | "equality256-eq"
                 | "equality256-ne"
+                | "equality256-wild-eq"
+                | "equality256-wild-ne"
         )
 }
 
@@ -6697,6 +6725,8 @@ pub fn uses_extended_logical_timeout(contract: &Contract) -> bool {
                 | "logical256-or-big-native"
                 | "logical256-or-big-big"
                 | "conversion256-bigint"
+                | "numeric256-add-api"
+                | "equality256-reference"
                 | "numeric256-order-api"
                 | "ordering256-less-unsigned"
                 | "ordering256-less-signed"
@@ -6710,13 +6740,11 @@ pub fn uses_extended_logical_timeout(contract: &Contract) -> bool {
                 | "ordering256-greater-eq-unsigned"
                 | "ordering256-greater-eq-signed"
                 | "ordering256-greater-eq-unknown"
-                | "equality256-eq"
-                | "equality256-ne"
-                | "equality256-wild-eq"
-                | "equality256-wild-ne"
                 | "arithmetic256-add"
                 | "arithmetic256-sub"
                 | "arithmetic256-neg"
+                | "arithmetic256-plus"
+                | "wiring256-plus"
                 | "assignment256-big-native"
                 | "assignment256-big-big"
                 | "bitwise256-and"
@@ -6744,6 +6772,29 @@ pub fn mutations(repo: &Path, selected: &[&'static Contract]) -> Vec<Mutation> {
     mutations.extend(metadata::mutations(repo, selected));
     wide_operator_mutations(repo, selected, &mut mutations);
     mutations.extend(followup::mutations(repo, selected));
+    if let Some(&contract) = selected.iter().find(|c| c.name == "equality256-reference") {
+        let path = "semantics/src/comparison.rs";
+        let source = fs::read_to_string(repo.join(path)).unwrap();
+        for (name, before, after) in [
+            (
+                "equality-reference-masks-lhs",
+                "!(wildcard & b_unknown)",
+                "!(wildcard & a_unknown)",
+            ),
+            (
+                "equality-reference-prefers-unknown",
+                "if !mismatch && ambiguous {",
+                "if ambiguous {",
+            ),
+        ] {
+            mutations.push(Mutation {
+                name,
+                contract,
+                path,
+                source: replace_once(&source, before, after),
+            });
+        }
+    }
     if let Some(&contract) = selected
         .iter()
         .find(|c| c.name == "public-big-expansion-zero")

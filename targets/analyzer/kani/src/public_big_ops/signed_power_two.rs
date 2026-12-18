@@ -119,7 +119,13 @@ fn words(width: usize) -> (u128, usize, bool, bool, u128, u128) {
         signed_magnitude_word(1u128 << shift, nb, width),
     )
 }
-fn inputs<const ORIGINAL: bool, const ORIENTATION: u8>() -> (
+fn any_source_width() -> usize {
+    usize::from(kani::any::<u8>() & 127) + 1
+}
+
+fn inputs<const ORIGINAL: bool, const ORIENTATION: u8>(
+    dividend_width: impl FnOnce() -> usize,
+) -> (
     Value,
     Operand,
     Value,
@@ -134,16 +140,8 @@ fn inputs<const ORIGINAL: bool, const ORIENTATION: u8>() -> (
 ) {
     init();
     let width = usize::from(kani::any::<u8>() & 63) + 65;
-    let aw = if ORIGINAL {
-        usize::from(kani::any::<u8>() & 127) + 1
-    } else {
-        width
-    };
-    let bw = if ORIGINAL {
-        usize::from(kani::any::<u8>() & 127) + 1
-    } else {
-        width
-    };
+    let aw = if ORIGINAL { dividend_width() } else { width };
+    let bw = if ORIGINAL { any_source_width() } else { width };
     kani::assume(aw <= width && bw <= width);
     let (ma, shift, na, nb, ap, bp) = words(width);
     if ORIENTATION != 0 {
@@ -157,8 +155,11 @@ fn inputs<const ORIGINAL: bool, const ORIENTATION: u8>() -> (
     configure_shift(shift);
     (x, a, y, b, width, ma, shift, na, nb, ap, bp)
 }
-fn check<const REM: bool, const ORIGINAL: bool, const ORIENTATION: u8>() {
-    let (x, a, y, b, width, ma, shift, na, nb, _ap, _bp) = inputs::<ORIGINAL, ORIENTATION>();
+fn check<const REM: bool, const ORIGINAL: bool, const ORIENTATION: u8>(
+    dividend_width: impl FnOnce() -> usize,
+) {
+    let (x, a, y, b, width, ma, shift, na, nb, _ap, _bp) =
+        inputs::<ORIGINAL, ORIENTATION>(dividend_width);
     special::observe_binary_sources(&x, &y, width, true);
     let out = if REM { Op::Rem } else { Op::Div }.eval_value_binary(
         &x,
@@ -394,7 +395,7 @@ fn signed_power_word_matches_signed_decoding() {
 #[kani::stub(<&num_bigint::BigUint as std::ops::Rem<&num_bigint::BigUint>>::rem, reject_unsigned)]
 #[kani::stub(veryl_analyzer::value::ValueU64::divide_remainder, reject_native)]
 fn signed_power_original_domain_preserves_prepared_values() {
-    let (x, a, y, b, width, ma, shift, na, nb, ap, bp) = inputs::<true, 0>();
+    let (x, a, y, b, width, ma, shift, na, nb, ap, bp) = inputs::<true, 0>(any_source_width);
     special::observe_binary_sources(&x, &y, width, true);
     let xp = special::observed_expand(&x, width, true);
     let yp = special::observed_expand(&y, width, true);
@@ -503,28 +504,57 @@ fn signed_power_original_domain_preserves_prepared_values() {
 )]
 #[kani::stub(veryl_analyzer::value::Value::expand, super::prepared_wide)]
 fn wide_signed_power_div_matches_reference() {
-    check::<false, false, 0>();
+    check::<false, false, 0>(any_source_width);
 }
-#[kani::proof]
-#[kani::unwind(3)]
-#[kani::use_stub_set(numeric256)]
-#[kani::stub(
-    crate::public_big_ops::ordering::from_biguint,
-    super::power::signed_from_numeric
-)]
-#[kani::stub(<num_bigint::BigInt as std::ops::Div<num_bigint::BigInt>>::div, divide)]
-#[kani::stub(<num_bigint::BigInt as std::ops::Rem<num_bigint::BigInt>>::rem, remainder)]
-#[kani::stub(<&num_bigint::BigUint as std::ops::Div<&num_bigint::BigUint>>::div, reject_unsigned)]
-#[kani::stub(<&num_bigint::BigUint as std::ops::Rem<&num_bigint::BigUint>>::rem, reject_unsigned)]
-#[kani::stub(veryl_analyzer::value::ValueU64::divide_remainder, reject_native)]
-#[kani::stub(
-    veryl_analyzer::value::ValueBigUint::to_bigint,
-    super::signed_small::converted_input
-)]
-#[kani::stub(veryl_analyzer::value::Value::expand, super::special::observed_expand)]
-fn wide_signed_power_div_nonnegative_context_matches_reference() {
-    check::<false, true, 1>();
+// Retain the all-width harness for direct Kani invocations. The CI adapter
+// verifies its two exhaustive dividend storage classes independently.
+macro_rules! nonnegative_division_harness {
+    ($name:ident, $body:block) => {
+        #[kani::proof]
+        #[kani::unwind(3)]
+        #[kani::use_stub_set(numeric256)]
+        #[kani::stub(
+            crate::public_big_ops::ordering::from_biguint,
+            super::power::signed_from_numeric
+        )]
+        #[kani::stub(<num_bigint::BigInt as std::ops::Div<num_bigint::BigInt>>::div, divide)]
+        #[kani::stub(<num_bigint::BigInt as std::ops::Rem<num_bigint::BigInt>>::rem, remainder)]
+        #[kani::stub(<&num_bigint::BigUint as std::ops::Div<&num_bigint::BigUint>>::div, reject_unsigned)]
+        #[kani::stub(<&num_bigint::BigUint as std::ops::Rem<&num_bigint::BigUint>>::rem, reject_unsigned)]
+        #[kani::stub(veryl_analyzer::value::ValueU64::divide_remainder, reject_native)]
+        #[kani::stub(
+            veryl_analyzer::value::ValueBigUint::to_bigint,
+            super::signed_small::converted_input
+        )]
+        #[kani::stub(veryl_analyzer::value::Value::expand, super::special::observed_expand)]
+        fn $name() $body
+    };
 }
+
+nonnegative_division_harness!(
+    wide_signed_power_div_nonnegative_context_matches_reference,
+    {
+        check::<false, true, 1>(any_source_width);
+    }
+);
+nonnegative_division_harness!(
+    wide_signed_power_div_nonnegative_native_context_matches_reference,
+    {
+        let width = usize::from(kani::any::<u8>() & 63) + 1;
+        check::<false, true, 1>(|| width);
+        kani::cover!(width == 1, "nonnegative dividend width 1 is reachable");
+        kani::cover!(width == 64, "nonnegative dividend width 64 is reachable");
+    }
+);
+nonnegative_division_harness!(
+    wide_signed_power_div_nonnegative_big_context_matches_reference,
+    {
+        let width = usize::from(kani::any::<u8>() & 63) + 65;
+        check::<false, true, 1>(|| width);
+        kani::cover!(width == 65, "nonnegative dividend width 65 is reachable");
+        kani::cover!(width == 128, "nonnegative dividend width 128 is reachable");
+    }
+);
 #[kani::proof]
 #[kani::unwind(3)]
 #[kani::use_stub_set(numeric256)]
@@ -543,7 +573,7 @@ fn wide_signed_power_div_nonnegative_context_matches_reference() {
 )]
 #[kani::stub(veryl_analyzer::value::Value::expand, super::special::observed_expand)]
 fn wide_signed_power_div_negative_context_matches_reference() {
-    check::<false, true, 2>();
+    check::<false, true, 2>(any_source_width);
 }
 #[kani::proof]
 #[kani::unwind(3)]
@@ -563,7 +593,7 @@ fn wide_signed_power_div_negative_context_matches_reference() {
 )]
 #[kani::stub(veryl_analyzer::value::Value::expand, super::prepared_wide)]
 fn wide_signed_power_rem_matches_reference() {
-    check::<true, false, 0>();
+    check::<true, false, 0>(any_source_width);
 }
 #[kani::proof]
 #[kani::unwind(3)]
@@ -583,7 +613,7 @@ fn wide_signed_power_rem_matches_reference() {
 )]
 #[kani::stub(veryl_analyzer::value::Value::expand, super::special::observed_expand)]
 fn wide_signed_power_rem_nonnegative_context_matches_reference() {
-    check::<true, true, 1>();
+    check::<true, true, 1>(any_source_width);
 }
 #[kani::proof]
 #[kani::unwind(3)]
@@ -603,5 +633,5 @@ fn wide_signed_power_rem_nonnegative_context_matches_reference() {
 )]
 #[kani::stub(veryl_analyzer::value::Value::expand, super::special::observed_expand)]
 fn wide_signed_power_rem_negative_context_matches_reference() {
-    check::<true, true, 2>();
+    check::<true, true, 2>(any_source_width);
 }

@@ -66,21 +66,26 @@ pub(super) fn wide_input(w: usize) -> (Value, Operand) {
 // Result widths1..128 and independent outer signs are quantified. The
 // existing expansion contract summarizes the actual boolean-result expansion.
 fn equality<const K: u8>() {
-    use veryl_formal_semantics::comparison::{Comparison, compared_logic};
     init();
+    multiplication::reset_product_mask();
     let w = usize::from(kani::any::<u8>() & 63) + 65;
     let out = usize::from(kani::any::<u8>() & 127) + 1;
     let outer: bool = kani::any();
     let (x, a) = wide_input(w);
     let (y, b) = wide_input(w);
-    let (op, kind) = match K {
-        0 => (Op::Eq, Comparison::Equal),
-        1 => (Op::Ne, Comparison::NotEqual),
-        2 => (Op::EqWildcard, Comparison::WildcardEqual),
-        _ => (Op::NeWildcard, Comparison::WildcardNotEqual),
+    let op = match K {
+        0 => Op::Eq,
+        1 => Op::Ne,
+        2 => Op::EqWildcard,
+        _ => Op::NeWildcard,
     };
     let ret = op.eval_value_binary(&x, &y, out, outer, &mut MaskCache::default());
-    let expected = compared_logic(a, b, kind);
+    let expected = veryl_formal_semantics::comparison::compared_prepared_bits(
+        a.planes,
+        b.planes,
+        K >= 2,
+        K == 1 || K == 3,
+    );
     let planes = match expected {
         Logic4::Zero => (0u128, 0u128),
         Logic4::One => (1, 0),
@@ -113,6 +118,44 @@ fn equality<const K: u8>() {
     kani::cover!(
         w == 128 && out == 1,
         "wide equality narrow result keeps full comparison is reachable"
+    );
+}
+
+// Compare the padded fold to the variable-width scalar table on all normalized
+// equal-width four-state words, for both signs and both equality polarities.
+#[kani::proof]
+#[kani::unwind(129)]
+fn prepared_equality_fold_matches_general_scalar_comparison() {
+    use veryl_formal_semantics::comparison::{Comparison, compared_logic, compared_prepared_bits};
+    let width = usize::from(kani::any::<u8>() & 127) + 1;
+    let mask = u128::MAX >> (128 - width);
+    let operand = || Operand {
+        planes: (kani::any::<u128>() & mask, kani::any::<u128>() & mask),
+        width,
+        signed: kani::any(),
+    };
+    let a = operand();
+    let b = operand();
+    let wildcard: bool = kani::any();
+    let negate: bool = kani::any();
+    let op = match (wildcard, negate) {
+        (false, false) => Comparison::Equal,
+        (false, true) => Comparison::NotEqual,
+        (true, false) => Comparison::WildcardEqual,
+        (true, true) => Comparison::WildcardNotEqual,
+    };
+    let actual = compared_prepared_bits(a.planes, b.planes, wildcard, negate);
+    assert!(
+        actual == compared_logic(a, b, op),
+        "prepared equality fold mismatch"
+    );
+    kani::cover!(
+        width == 128 && wildcard && b.planes.1 >> 127 == 1 && actual == Logic4::One,
+        "a matching RHS wildcard is reachable"
+    );
+    kani::cover!(
+        width == 1 && !wildcard && a.planes.1 != 0 && actual == Logic4::X,
+        "ordinary ambiguous equality is reachable"
     );
 }
 
@@ -399,6 +442,10 @@ fn wiring<const K: u8>() {
 #[kani::unwind(129)]
 #[kani::use_stub_set(numeric256)]
 #[kani::stub(veryl_analyzer::value::Value::expand, expanded)]
+#[kani::stub(
+    crate::public_big_ops::cached_mask,
+    crate::public_big_ops::multiplication::product_mask
+)]
 fn wide_equality_eq_matches_scalar() {
     equality::<0>();
 }
@@ -407,6 +454,10 @@ fn wide_equality_eq_matches_scalar() {
 #[kani::unwind(129)]
 #[kani::use_stub_set(numeric256)]
 #[kani::stub(veryl_analyzer::value::Value::expand, expanded)]
+#[kani::stub(
+    crate::public_big_ops::cached_mask,
+    crate::public_big_ops::multiplication::product_mask
+)]
 fn wide_equality_ne_matches_scalar() {
     equality::<1>();
 }
@@ -415,6 +466,10 @@ fn wide_equality_ne_matches_scalar() {
 #[kani::unwind(129)]
 #[kani::use_stub_set(numeric256)]
 #[kani::stub(veryl_analyzer::value::Value::expand, expanded)]
+#[kani::stub(
+    crate::public_big_ops::cached_mask,
+    crate::public_big_ops::multiplication::product_mask
+)]
 fn wide_equality_wild_eq_matches_scalar() {
     equality::<2>();
 }
@@ -423,6 +478,10 @@ fn wide_equality_wild_eq_matches_scalar() {
 #[kani::unwind(129)]
 #[kani::use_stub_set(numeric256)]
 #[kani::stub(veryl_analyzer::value::Value::expand, expanded)]
+#[kani::stub(
+    crate::public_big_ops::cached_mask,
+    crate::public_big_ops::multiplication::product_mask
+)]
 fn wide_equality_wild_ne_matches_scalar() {
     equality::<3>();
 }

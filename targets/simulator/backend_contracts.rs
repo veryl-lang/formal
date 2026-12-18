@@ -814,6 +814,17 @@ const fn packed_stride_contract(name: &'static str, harness: &'static str) -> Co
 pub fn catalog() -> &'static [Contract] {
     &NATIVE
 }
+// Raw C helpers inside apply_event_gates can contain unindented closing
+// braces. Its Rust return expression bounds mutations to the gate generator.
+fn event_gate_return(source: &str) -> &'static str {
+    const WITH_DECLARATIONS: &str = "\n    (decls, fns)\n}";
+    if source.contains(WITH_DECLARATIONS) {
+        WITH_DECLARATIONS
+    } else {
+        "\n    fns\n}"
+    }
+}
+
 pub fn mutations(repo: &Path, selected: &[&'static Contract]) -> Vec<Mutation> {
     let simulator_path = "veryl/crates/simulator/src/simulator.rs";
     let simulator = fs::read_to_string(repo.join(simulator_path)).unwrap();
@@ -1043,14 +1054,14 @@ pub fn mutations(repo: &Path, selected: &[&'static Contract]) -> Vec<Mutation> {
                 ),
                 (true, true, true) => (
                     "fn apply_event_gates(",
-                    "\n}",
+                    event_gate_return(&original),
                     "if (!eg[{idle}]) eg_run = 1;",
                     "eg_run = !eg[{idle}];",
                     1,
                 ),
                 (true, false, true) => (
                     "fn apply_event_gates(",
-                    "\n}",
+                    event_gate_return(&original),
                     "eg_match && veryl_evg_unchanged(ff_values, write_log, eg_n0, eg_w0){ocmp}",
                     "eg_match",
                     1,
@@ -1071,14 +1082,14 @@ pub fn mutations(repo: &Path, selected: &[&'static Contract]) -> Vec<Mutation> {
                 ),
                 (true, true, false) => (
                     "fn apply_event_gates(",
-                    "\n}",
+                    event_gate_return(&original),
                     "eg_run = 1; }}",
                     "eg_run = 0; }}",
                     2,
                 ),
                 (true, false, false) => (
                     "fn apply_event_gates(",
-                    "\n}",
+                    event_gate_return(&original),
                     "int eg_idle = (veryl_evg_unchanged(ff_values, write_log, eg_n0, eg_w0){ocmp});",
                     "int eg_idle = 1;",
                     1,
@@ -1645,7 +1656,11 @@ pub fn mutations(repo: &Path, selected: &[&'static Contract]) -> Vec<Mutation> {
             } else {
                 "pub unsafe fn enter("
             };
-            let closing = if c { "\n}" } else { "\n    }" };
+            let closing = if c {
+                event_gate_return(&original)
+            } else {
+                "\n    }"
+            };
             let start = original
                 .find(decl)
                 .expect("gate-cycle mutation function moved");

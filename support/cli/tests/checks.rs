@@ -140,7 +140,35 @@ fn value_shards_partition_every_proof_and_production_mutation() {
         .copied()
         .filter(|c| c.starts_with("power signed class "))
         .collect();
-    assert_eq!(signed_power_covers, signed_power_diagnostics);
+    // Dividend-width endpoints belong only to their own storage partition.
+    let mut expected_power_covers = signed_power_diagnostics;
+    for (contract, boundaries) in [
+        (
+            "signedpow256-div-nonnegative-native-context",
+            [
+                "nonnegative dividend width 1 is reachable",
+                "nonnegative dividend width 64 is reachable",
+            ],
+        ),
+        (
+            "signedpow256-div-nonnegative-big-context",
+            [
+                "nonnegative dividend width 65 is reachable",
+                "nonnegative dividend width 128 is reachable",
+            ],
+        ),
+    ] {
+        for boundary in boundaries {
+            let owners: Vec<_> = all
+                .iter()
+                .filter(|c| c.covers.contains(&boundary))
+                .map(|c| c.name)
+                .collect();
+            assert_eq!(owners, [contract]);
+            expected_power_covers.insert(boundary);
+        }
+    }
+    assert_eq!(signed_power_covers, expected_power_covers);
     let ones_covers: BTreeSet<_> = all
         .iter()
         .filter(|c| c.name.starts_with("ones256-") && !c.name.ends_with("-api"))
@@ -226,7 +254,10 @@ fn value_shards_partition_every_proof_and_production_mutation() {
         "signedpow256-div-negative-context",
         "division256-self-div-signed-context",
         "division256-self-rem-signed-context",
+        "equality256-eq",
         "equality256-ne",
+        "equality256-wild-eq",
+        "equality256-wild-ne",
         "signedq256-div-positive-positive-context",
         "signedq256-div-positive-negative-context",
         "signedq256-div-negative-positive-context",
@@ -299,6 +330,8 @@ fn value_shards_partition_every_proof_and_production_mutation() {
                         | "logical256-or-big-native"
                         | "logical256-or-big-big"
                         | "conversion256-bigint"
+                        | "numeric256-add-api"
+                        | "equality256-reference"
                         | "numeric256-order-api"
                         | "ordering256-less-unsigned"
                         | "ordering256-less-signed"
@@ -312,13 +345,11 @@ fn value_shards_partition_every_proof_and_production_mutation() {
                         | "ordering256-greater-eq-unsigned"
                         | "ordering256-greater-eq-signed"
                         | "ordering256-greater-eq-unknown"
-                        | "equality256-eq"
-                        | "equality256-ne"
-                        | "equality256-wild-eq"
-                        | "equality256-wild-ne"
                         | "arithmetic256-add"
                         | "arithmetic256-sub"
                         | "arithmetic256-neg"
+                        | "arithmetic256-plus"
+                        | "wiring256-plus"
                         | "assignment256-big-native"
                         | "assignment256-big-big"
                         | "bitwise256-and"
@@ -596,7 +627,8 @@ fn value_shards_partition_every_proof_and_production_mutation() {
                     "signedpow256-word-api" => "power signed word minimum width is reachable",
                     "signedpow256-domain-api" => "power signed domain native native is reachable",
                     "signedpow256-div" => "power signed class minimum nonunit divisor is reachable",
-                    "signedpow256-div-nonnegative-context" => {
+                    "signedpow256-div-nonnegative-native-context"
+                    | "signedpow256-div-nonnegative-big-context" => {
                         "power signed class nonnegative context is reachable"
                     }
                     "signedpow256-div-negative-context" => {
@@ -774,6 +806,7 @@ fn value_shards_partition_every_proof_and_production_mutation() {
                     | "wiring256-greater-eq" => "wiring ordering signed operands are reachable",
                     "numeric256-add-api" => "addition API carry into high half is reachable",
                     "numeric256-add" => "numeric addition carry into bit128 is reachable",
+                    "equality256-reference" => "a matching RHS wildcard is reachable",
                     "equality256-eq" => "wide equality upper unknown is reachable",
                     "equality256-ne" => "wide equality upper unknown is reachable",
                     "equality256-wild-eq" => "wide equality upper unknown is reachable",
