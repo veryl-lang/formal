@@ -3169,7 +3169,7 @@ pub fn mutations(repo: &Path, selected: &[&'static Contract]) -> Vec<Mutation> {
                 ),
             );
         }
-        if contract.name == "identity256-mul-right" {
+        if contract.name == "identity256-mul-right-context" {
             add(
                 "identity-mul-right-wrong-operation",
                 scoped(
@@ -3210,8 +3210,6 @@ pub fn mutations(repo: &Path, selected: &[&'static Contract]) -> Vec<Mutation> {
                     "ValueBigUint::new_biguint(payload, width - 1, signed)",
                 ),
             );
-        }
-        if contract.name == "identity256-mul-right-context" {
             add(
                 "identity-mul-right-wrong-lhs-sign",
                 scoped(
@@ -3253,7 +3251,7 @@ pub fn mutations(repo: &Path, selected: &[&'static Contract]) -> Vec<Mutation> {
                 ),
             );
         }
-        if contract.name == "identity256-mul-left" {
+        if contract.name == "identity256-mul-left-context" {
             add(
                 "identity-mul-left-wrong-operation",
                 scoped(
@@ -3294,8 +3292,6 @@ pub fn mutations(repo: &Path, selected: &[&'static Contract]) -> Vec<Mutation> {
                     "ValueBigUint::new_biguint(payload, width - 1, signed)",
                 ),
             );
-        }
-        if contract.name == "identity256-mul-left-context" {
             add(
                 "identity-mul-left-wrong-lhs-sign",
                 scoped(
@@ -3337,7 +3333,7 @@ pub fn mutations(repo: &Path, selected: &[&'static Contract]) -> Vec<Mutation> {
                 ),
             );
         }
-        if contract.name == "identity256-div-one" {
+        if contract.name == "identity256-div-one-context" {
             add(
                 "identity-div-one-wrong-operation",
                 scoped(
@@ -3378,8 +3374,6 @@ pub fn mutations(repo: &Path, selected: &[&'static Contract]) -> Vec<Mutation> {
                     "ValueBigUint::new_biguint(payload, width - 1, signed)",
                 ),
             );
-        }
-        if contract.name == "identity256-div-one-context" {
             add(
                 "identity-div-one-wrong-lhs-sign",
                 scoped(
@@ -3421,7 +3415,7 @@ pub fn mutations(repo: &Path, selected: &[&'static Contract]) -> Vec<Mutation> {
                 ),
             );
         }
-        if contract.name == "identity256-rem-one" {
+        if contract.name == "identity256-rem-one-context" {
             add(
                 "identity-rem-one-wrong-operation",
                 scoped(
@@ -3462,8 +3456,6 @@ pub fn mutations(repo: &Path, selected: &[&'static Contract]) -> Vec<Mutation> {
                     "ValueBigUint::new_biguint(payload, width - 1, signed)",
                 ),
             );
-        }
-        if contract.name == "identity256-rem-one-context" {
             add(
                 "identity-rem-one-wrong-lhs-sign",
                 scoped(
