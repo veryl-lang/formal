@@ -187,7 +187,7 @@ fn observed_expand(value: &Value, width: usize, signed: bool) -> std::borrow::Co
 }
 
 // K0: x*unit; K1: unit*x; K2: unsigned x/1; K3: unsigned x%1.
-fn check<const K: u8>() {
+fn check<const K: u8>() -> (bool, Operand, u128, bool) {
     init();
     let width = usize::from(kani::any::<u8>() & 63) + 65;
     let left = usize::from(kani::any::<u8>() & 127) + 1;
@@ -251,17 +251,13 @@ fn check<const K: u8>() {
     preserve(&x, a);
     preserve(&y, b);
     // Exercise the former prepared-input witnesses in their equal-width domain.
-    if left == width && right == width {
+    let equal_width = left == width && right == width;
+    if equal_width {
         cover_common(a, b, width, sign, number);
-        if K < 2 {
-            cover_multiply(factor, sign);
-        }
     }
     let unit_operand = if K == 1 { a } else { b };
     cover_context(a, b, width, sign, unit_operand);
-    if K < 2 {
-        cover_context_multiply(unit_operand, sign);
-    }
+    (equal_width, unit_operand, factor, sign)
 }
 fn cover_common(a: Operand, b: Operand, width: usize, sign: bool, number: u128) {
     let mask = u128::MAX >> (128 - width);
@@ -286,10 +282,14 @@ fn cover_common(a: Operand, b: Operand, width: usize, sign: bool, number: u128) 
         "unit identity alternating number is reachable"
     );
 }
-fn cover_multiply(factor: u128, sign: bool) {
-    kani::cover!(factor == 0, "unit identity zero factor is reachable");
-    kani::cover!(factor == 1, "unit identity one factor is reachable");
-    kani::cover!(sign, "unit identity signed multiplication is reachable");
+fn check_multiply<const K: u8>() {
+    let (equal_width, unit, factor, sign) = check::<K>();
+    if equal_width {
+        kani::cover!(factor == 0, "unit identity zero factor is reachable");
+        kani::cover!(factor == 1, "unit identity one factor is reachable");
+        kani::cover!(sign, "unit identity signed multiplication is reachable");
+    }
+    cover_context_multiply(unit, sign);
 }
 fn cover_context(a: Operand, b: Operand, width: usize, sign: bool, unit: Operand) {
     kani::cover!(
@@ -329,7 +329,7 @@ fn cover_context_multiply(unit: Operand, sign: bool) {
 #[kani::stub(<&num_bigint::BigUint as std::ops::Rem<&num_bigint::BigUint>>::rem, rem_unit)]
 #[kani::stub(veryl_analyzer::value::ValueBigUint::to_bigint, reject_conversion)]
 fn wide_unit_mul_right_context_matches_reference() {
-    check::<0>();
+    check_multiply::<0>();
 }
 
 #[kani::proof]
@@ -341,7 +341,7 @@ fn wide_unit_mul_right_context_matches_reference() {
 #[kani::stub(<&num_bigint::BigUint as std::ops::Rem<&num_bigint::BigUint>>::rem, rem_unit)]
 #[kani::stub(veryl_analyzer::value::ValueBigUint::to_bigint, reject_conversion)]
 fn wide_unit_mul_left_context_matches_reference() {
-    check::<1>();
+    check_multiply::<1>();
 }
 
 #[kani::proof]
