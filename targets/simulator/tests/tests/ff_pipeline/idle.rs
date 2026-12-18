@@ -8,6 +8,22 @@ use veryl_formal_semantics::words;
 pub(super) const N: usize = 64;
 
 pub(super) fn source(width: usize) -> String {
+    design(width, false)
+}
+
+fn design(width: usize, registered_enable: bool) -> String {
+    let (clocks, producer, enable_type, condition, enable, operand) = if registered_enable {
+        (
+            "clk: input '_ clock, clk_src: input '_ clock",
+            "var phase: '_ logic<2>; always_ff (clk_src) { phase = {en, data[0]}; }",
+            "logic<3>",
+            "en[2:1] == 2'd2",
+            "en: {phase, 1'b0}",
+            "data: 16'd1",
+        )
+    } else {
+        ("clk: input clock", "", "logic", "en", "en", "data")
+    };
     let mut ports = String::new();
     let mut declarations = String::new();
     let mut resets = String::new();
@@ -29,11 +45,11 @@ pub(super) fn source(width: usize) -> String {
     format!(
         r#"
     module Held (
-        clk: input clock, rst: input reset, en: input logic, data: input logic<{width}>,
+        clk: input clock, rst: input reset, en: input {enable_type}, data: input logic<{width}>,
         {ports}
     ) {{
         {declarations}
-        always_ff {{if_reset {{{resets}}} else if en {{{updates}}}}}
+        always_ff {{if_reset {{{resets}}} else if {condition} {{{updates}}}}}
         {assigns}
     }}
     module Busy (clk: input clock, rst: input reset, out: output logic<16>) {{
@@ -42,11 +58,12 @@ pub(super) fn source(width: usize) -> String {
         assign out = count;
     }}
     module Top (
-        clk: input clock, rst: input reset, rst_busy: input reset,
+        {clocks}, rst: input reset, rst_busy: input reset,
         en: input logic, data: input logic<{width}>, busy: output logic<16>,
         {ports}
     ) {{
-        inst held: Held (clk, rst, en, data, {connections});
+        {producer}
+        inst held: Held (clk, rst, {enable}, {operand}, {connections});
         inst active: Busy (clk, rst: rst_busy, out: busy);
     }}
     "#
@@ -170,9 +187,53 @@ fn compare(backend: Backend, enabled: bool) {
     }
 }
 
+// A producer stores a two-bit phase. Only its decoded value enables the
+// consumer. Simultaneous edges sample the pre-instant phase in either list
+// order. Separate steps commit the first edge before sampling the second.
+fn compare_sampling_order(backend: Backend) {
+    let (ir, _) = analyze_config(&design(16, true), backend, false);
+    let mut sim = Simulator::new(ir, None);
+    let producer = sim.get_clock("clk_src").unwrap();
+    let consumer = sim.get_clock("clk").unwrap();
+    let reset = sim.get_reset("rst").unwrap();
+    let forward = [producer.clone(), consumer.clone()];
+    let reverse = [consumer.clone(), producer.clone()];
+    for (batch_size, edges) in [(2, &forward), (2, &reverse), (1, &forward), (1, &reverse)] {
+        let mut phase = 0;
+        let mut count = 0u16;
+        let mut sum = 0u16;
+        sim.set("en", Value::new(0, 1, false));
+        sim.set("data", Value::new(0, 16, false));
+        sim.step(&producer);
+        sim.step_reset(&consumer, &reset);
+        for next in [0, 0, 0, 0, 2, 2, 2, 3, 3, 3, 2, 2, 0] {
+            sim.set("en", Value::new(next >> 1, 1, false));
+            sim.set("data", Value::new(next & 1, 16, false));
+            for instant in edges.chunks(batch_size) {
+                if instant.contains(&consumer) && phase == 2 {
+                    sum = sum.wrapping_add(count);
+                    count = count.wrapping_add(1);
+                }
+                if instant.contains(&producer) {
+                    phase = next;
+                }
+                sim.step_events(instant, &[]);
+                for (name, expected) in [("o0", count), ("o1", sum)] {
+                    assert_eq!(
+                        sim.get(name),
+                        Some(Value::new(u64::from(expected), 16, false)),
+                        "simulator FF pipeline semantics mismatch: {backend:?} batch={batch_size} edges={edges:?} next={next} instant={instant:?} port={name}"
+                    );
+                }
+            }
+        }
+    }
+}
+
 fn run(backend: Backend, harness: &str) {
     if let Ok(mode) = std::env::var("VERYL_FORMAL_IDLE_CHILD") {
         compare(backend, mode == "1");
+        compare_sampling_order(backend);
         return;
     }
     for mode in ["0", "1"] {
