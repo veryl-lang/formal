@@ -306,13 +306,9 @@ fn value_shards_partition_every_proof_and_production_mutation() {
                         | "public-less-equal-left-width4"
                         | "public-less-equal-right-width4"
                         | "unit256-div-one-reference"
-                        | "identity256-mul-right"
                         | "identity256-mul-right-context"
-                        | "identity256-mul-left"
                         | "identity256-mul-left-context"
-                        | "identity256-div-one"
                         | "identity256-div-one-context"
-                        | "identity256-rem-one"
                         | "identity256-rem-one-context"
                         | "power256-unknown"
                         | "power256-unknown-context"
@@ -742,13 +738,9 @@ fn value_shards_partition_every_proof_and_production_mutation() {
 
                     "unit256-div-one-reference" => "unit division reference upper bit is reachable",
                     "unit256-api" => "unit API bit255 is reachable",
-                    "identity256-mul-right"
-                    | "identity256-mul-right-context"
-                    | "identity256-mul-left"
+                    "identity256-mul-right-context"
                     | "identity256-mul-left-context"
-                    | "identity256-div-one"
                     | "identity256-div-one-context"
-                    | "identity256-rem-one"
                     | "identity256-rem-one-context" => "unit identity upper bit is reachable",
 
                     "power256-zero-api" => "power bridge negative zero is reachable",

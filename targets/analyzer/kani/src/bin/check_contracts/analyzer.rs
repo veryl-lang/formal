@@ -251,7 +251,7 @@ const PUBLIC_WIDTH4_WILDCARD_NOT_EQUAL_COVERS: &[&str] = &[
     "public width4 wildcard inequality known mismatch survives RHS wildcard",
 ];
 
-pub static CONTRACTS: [Contract; 480] = [
+pub static CONTRACTS: [Contract; 476] = [
     Contract {
         group: "expression-context",
         name: "resolved-type-copy-update",
@@ -1886,25 +1886,6 @@ pub static CONTRACTS: [Contract; 480] = [
     },
     Contract {
         group: "public-big-values",
-        name: "identity256-mul-right",
-        harness: "wide_unit_mul_right_prepared_matches_reference",
-        message: "wide operator semantics mismatch",
-        covers: &[
-            "unit identity minimum width is reachable",
-            "unit identity maximum width is reachable",
-            "unit identity zero number is reachable",
-            "unit identity all ones number is reachable",
-            "unit identity upper bit is reachable",
-            "unit identity mixed source signs is reachable",
-            "unit identity unsigned mode signed sources is reachable",
-            "unit identity alternating number is reachable",
-            "unit identity zero factor is reachable",
-            "unit identity one factor is reachable",
-            "unit identity signed multiplication is reachable",
-        ],
-    },
-    Contract {
-        group: "public-big-values",
         name: "identity256-mul-right-context",
         harness: "wide_unit_mul_right_context_matches_reference",
         message: "wide operator semantics mismatch",
@@ -1926,25 +1907,6 @@ pub static CONTRACTS: [Contract; 480] = [
             "unit identity big big sources is reachable",
             "unit identity signed one bit one zero extension is reachable",
             "unit identity signed one bit zero sign extension is reachable",
-        ],
-    },
-    Contract {
-        group: "public-big-values",
-        name: "identity256-mul-left",
-        harness: "wide_unit_mul_left_prepared_matches_reference",
-        message: "wide operator semantics mismatch",
-        covers: &[
-            "unit identity minimum width is reachable",
-            "unit identity maximum width is reachable",
-            "unit identity zero number is reachable",
-            "unit identity all ones number is reachable",
-            "unit identity upper bit is reachable",
-            "unit identity mixed source signs is reachable",
-            "unit identity unsigned mode signed sources is reachable",
-            "unit identity alternating number is reachable",
-            "unit identity zero factor is reachable",
-            "unit identity one factor is reachable",
-            "unit identity signed multiplication is reachable",
         ],
     },
     Contract {
@@ -1974,22 +1936,6 @@ pub static CONTRACTS: [Contract; 480] = [
     },
     Contract {
         group: "public-big-values",
-        name: "identity256-div-one",
-        harness: "wide_unit_div_one_prepared_matches_reference",
-        message: "wide operator semantics mismatch",
-        covers: &[
-            "unit identity minimum width is reachable",
-            "unit identity maximum width is reachable",
-            "unit identity zero number is reachable",
-            "unit identity all ones number is reachable",
-            "unit identity upper bit is reachable",
-            "unit identity mixed source signs is reachable",
-            "unit identity unsigned mode signed sources is reachable",
-            "unit identity alternating number is reachable",
-        ],
-    },
-    Contract {
-        group: "public-big-values",
         name: "identity256-div-one-context",
         harness: "wide_unit_div_one_context_matches_reference",
         message: "wide operator semantics mismatch",
@@ -2007,22 +1953,6 @@ pub static CONTRACTS: [Contract; 480] = [
             "unit identity big native sources is reachable",
             "unit identity big big sources is reachable",
             "unit identity signed one bit one zero extension is reachable",
-        ],
-    },
-    Contract {
-        group: "public-big-values",
-        name: "identity256-rem-one",
-        harness: "wide_unit_rem_one_prepared_matches_reference",
-        message: "wide operator semantics mismatch",
-        covers: &[
-            "unit identity minimum width is reachable",
-            "unit identity maximum width is reachable",
-            "unit identity zero number is reachable",
-            "unit identity all ones number is reachable",
-            "unit identity upper bit is reachable",
-            "unit identity mixed source signs is reachable",
-            "unit identity unsigned mode signed sources is reachable",
-            "unit identity alternating number is reachable",
         ],
     },
     Contract {
@@ -6701,13 +6631,9 @@ pub fn uses_extended_logical_timeout(contract: &Contract) -> bool {
                 | "public-less-equal-left-width4"
                 | "public-less-equal-right-width4"
                 | "unit256-div-one-reference"
-                | "identity256-mul-right"
                 | "identity256-mul-right-context"
-                | "identity256-mul-left"
                 | "identity256-mul-left-context"
-                | "identity256-div-one"
                 | "identity256-div-one-context"
-                | "identity256-rem-one"
                 | "identity256-rem-one-context"
                 | "power256-unknown"
                 | "power256-unknown-context"

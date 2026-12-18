@@ -2,7 +2,8 @@
 //! Mutants target context boundaries, gate extension, and emitted assignments.
 use std::{fs, path::Path};
 use veryl_formal_runner::{Contract, Mutation};
-pub static NATIVE: [Contract; 3] = [
+pub const FF_CALLS: [&str; 3] = ["sequential-sv", "sequential-native", "sequential-gate"];
+pub static NATIVE: [Contract; 5] = [
     Contract {
         name: "mixed-expression-cross",
         group: "expression-cross",
@@ -11,10 +12,24 @@ pub static NATIVE: [Contract; 3] = [
         covers: &[],
     },
     Contract {
-        name: "sequential-cross",
+        name: "sequential-sv",
         group: "sequential-cross",
-        harness: "sequential::pure_calls_and_ff_reads_match_native_gate_and_sv",
-        message: "sequential cross-target output mismatch",
+        harness: "sv_ff_reads",
+        message: "sequential cross-target output mismatch: SV",
+        covers: &[],
+    },
+    Contract {
+        name: "sequential-native",
+        group: "sequential-cross",
+        harness: "native_ff_reads",
+        message: "sequential cross-target output mismatch: native",
+        covers: &[],
+    },
+    Contract {
+        name: "sequential-gate",
+        group: "sequential-cross",
+        harness: "gate_ff_reads",
+        message: "sequential cross-target output mismatch: gates",
         covers: &[],
     },
     Contract {
@@ -148,33 +163,34 @@ pub fn mutations(repo: &Path, selected: &[&'static Contract]) -> Vec<Mutation> {
             continue;
         }
 
-        for (name, path, old, new) in [
-            (
+        let (name, path, old, new) = match contract.name {
+            "sequential-gate" => (
                 "cross-gate-prior-state",
                 "veryl/crates/synthesizer/src/conv/expression.rs",
                 "ctx.ff_snapshot_reads",
                 "false",
             ),
-            (
+            "sequential-sv" => (
                 "cross-sv-blocking",
                 "veryl/crates/emitter/src/emitter.rs",
                 "fn assignment(&mut self, arg: &Assignment) {\n        let is_nba = self.in_always_ff",
                 "fn assignment(&mut self, arg: &Assignment) {\n        let is_nba = false && self.in_always_ff",
             ),
-        ] {
-            let original = fs::read_to_string(repo.join(path)).unwrap();
-            assert_eq!(
-                original.matches(old).count(),
-                1,
-                "mutation site changed: {name}"
-            );
-            result.push(Mutation {
-                name,
-                contract,
-                path,
-                source: original.replace(old, new),
-            });
-        }
+            "sequential-native" => continue,
+            _ => unreachable!(),
+        };
+        let original = fs::read_to_string(repo.join(path)).unwrap();
+        assert_eq!(
+            original.matches(old).count(),
+            1,
+            "mutation site changed: {name}"
+        );
+        result.push(Mutation {
+            name,
+            contract,
+            path,
+            source: original.replace(old, new),
+        });
     }
     result
 }

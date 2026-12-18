@@ -130,7 +130,7 @@
       "id": "sequential-cross",
       "title": "Cross-target sequential traces",
       "operators": "",
-      "scope": "FF prior-state/pure-call and two-clock masked-RAM traces",
+      "scope": "FF prior-state reads, equivalent pure-call and block-local results, and two-clock masked-RAM traces",
       "bounds": "Two-bit call fixture; three-instant histories; fixed RAM fixture",
       "native": "",
       "big": "",
@@ -139,7 +139,7 @@
       "assumptions": [],
       "scopeDocs": [
         {
-          "path": "targets/emitter/tests/tests/cases/sequential.rs",
+          "path": "targets/emitter/tests/tests/sequential_calls.rs",
           "label": "FF/call comparisons"
         },
         {
@@ -148,6 +148,7 @@
         }
       ],
       "files": [
+        "targets/emitter/tests/tests/sequential_calls.rs",
         "targets/emitter/tests/tests/cases/sequential.rs",
         "targets/emitter/tests/tests/cases/ram_clocks.rs",
         "targets/simulator/fixtures/call_ff.veryl",
@@ -160,7 +161,9 @@
         "kani": [],
         "cbmc": [],
         "direct": [
-          "sequential-cross",
+          "sequential-sv",
+          "sequential-native",
+          "sequential-gate",
           "ram-clock-cross"
         ]
       }

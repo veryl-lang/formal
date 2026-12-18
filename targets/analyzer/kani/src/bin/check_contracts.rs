@@ -24,6 +24,18 @@ fn main() {
             "signedpow256-div-nonnegative-big-context".to_owned(),
         ]);
     }
+    // Each context proof also covers the original equal-width contract.
+    for name in &mut options.contracts {
+        if matches!(
+            name.as_str(),
+            "identity256-mul-right"
+                | "identity256-mul-left"
+                | "identity256-div-one"
+                | "identity256-rem-one"
+        ) {
+            name.push_str("-context");
+        }
+    }
     let contracts = options
         .select("analyzer", &analyzer::CONTRACTS)
         .unwrap_or_else(|error| {
