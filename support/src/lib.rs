@@ -513,7 +513,38 @@ impl Runner<'_> {
         contracts: &[&Contract],
         mutations: &[Mutation],
     ) {
-        assert!(!contracts.is_empty(), "selection contains no contracts");
+        self.run_selected(|_| backend, mode, contracts, mutations);
+    }
+
+    /// Run one package's test binaries in the same isolated mutation snapshot.
+    pub fn run_native_tests<'a>(
+        &self,
+        package: &'a str,
+        test_target: impl Fn(&Contract) -> &'a str,
+        mode: Mode,
+        contracts: &[&Contract],
+        mutations: &[Mutation],
+    ) {
+        self.run_selected(
+            |contract| Backend::NativeTests {
+                package,
+                test_target: test_target(contract),
+            },
+            mode,
+            contracts,
+            mutations,
+        );
+    }
+
+    fn run_selected<'a>(
+        &self,
+        backend_for: impl Fn(&Contract) -> Backend<'a>,
+        mode: Mode,
+        contracts: &[&Contract],
+        mutations: &[Mutation],
+    ) {
+        let first = contracts.first().expect("selection contains no contracts");
+        let backend = backend_for(first);
         assert!(
             mode != Mode::Mutation || !mutations.is_empty(),
             "selected contracts have no mutations"
@@ -633,7 +664,12 @@ impl Runner<'_> {
                 evidence::record(&journal, contract, Phase::Positive, "", "running", 0, None)
                     .unwrap();
                 let start = Instant::now();
-                let output = backend.run(self.manifest, &build_target, contract, Phase::Positive);
+                let output = backend_for(contract).run(
+                    self.manifest,
+                    &build_target,
+                    contract,
+                    Phase::Positive,
+                );
                 let log = output_text(&output);
                 fs::write(logs.join(format!("{}.log", contract.name)), &log).unwrap();
                 let accepted = backend.positive(output.status.success(), &log, contract);
@@ -729,7 +765,7 @@ impl Runner<'_> {
                 )
                 .unwrap();
                 let start = Instant::now();
-                let output = backend.run(
+                let output = backend_for(mutant.contract).run(
                     &scratch.0.join(relative_manifest),
                     &mutation_target,
                     mutant.contract,
@@ -1312,12 +1348,25 @@ fn check() {
             message: "semantic mismatch",
             covers: &[],
         };
-        let mutations = [("changed", 1), ("original-control", 0)].map(|(name, value)| Mutation {
-            name,
-            contract: &CONTRACT,
-            path: "toy/src/lib.rs",
-            source: format!("pub const VALUE: u8 = {value};"),
-        });
+        static CONTROL: Contract = Contract {
+            name: "incremental-control",
+            harness: "control",
+            ..CONTRACT
+        };
+        let probe = fs::read_to_string(package.join("tests/probe.rs")).unwrap();
+        fs::write(
+            package.join("tests/control.rs"),
+            probe.replace("fn check()", "fn control()"),
+        )
+        .unwrap();
+        let mutations = [("changed", 1, &CONTRACT), ("original-control", 0, &CONTROL)].map(
+            |(name, value, contract)| Mutation {
+                name,
+                contract,
+                path: "toy/src/lib.rs",
+                source: format!("pub const VALUE: u8 = {value};"),
+            },
+        );
         let result = std::panic::catch_unwind(|| {
             Runner {
                 target: "incremental-test",
@@ -1326,13 +1375,17 @@ fn check() {
                 files: &[],
                 directories: &["toy"],
             }
-            .run_with_backend(
-                Backend::NativeTests {
-                    package: "incremental-probe",
-                    test_target: "probe",
+            .run_native_tests(
+                "incremental-probe",
+                |contract| {
+                    if contract.name == CONTROL.name {
+                        "control"
+                    } else {
+                        "probe"
+                    }
                 },
                 Mode::All,
-                &[&CONTRACT],
+                &[&CONTRACT, &CONTROL],
                 &mutations,
             );
         });
@@ -1348,7 +1401,7 @@ fn check() {
         let run = &runs[0];
         let summary = Summary::parse(&fs::read_to_string(run.join("summary.txt")).unwrap());
         assert_eq!(summary.status, Status::Failed);
-        assert_eq!(summary.positive_passes, Some(1));
+        assert_eq!(summary.positive_passes, Some(2));
         assert_eq!(summary.mutation_passes, Some(1));
         assert_eq!(summary.active_mutation, "original-control");
         let evidence = fs::read_to_string(run.join("results.tsv")).unwrap();
@@ -1363,6 +1416,8 @@ fn check() {
         assert_eq!(
             outcomes,
             vec![
+                ("positive", "", "running"),
+                ("positive", "", "passed"),
                 ("positive", "", "running"),
                 ("positive", "", "passed"),
                 ("mutation", "changed", "running"),
